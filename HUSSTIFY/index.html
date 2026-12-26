@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="socket-server-url" content="">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23a855f7'/%3E%3Cstop offset='100%25' stop-color='%23d946a9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230a0a0f'/%3E%3Cpath d='M18 16v32M46 16v32M18 32h28' stroke='url(%23g)' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>Husstify - Share Audio, Stream Music</title>
+  <script src="https://cdn.tailwindcss.com" referrerpolicy="no-referrer"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" referrerpolicy="no-referrer">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin referrerpolicy="no-referrer">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg-secondary: #12121a;
+      --fg: #f0f0f5;
+      --muted: #6b6b80;
+      --accent: #a855f7;
+      --accent-secondary: #d946a9;
+      --accent-glow: rgba(168, 85, 247, 0.35);
+      --card: #1a1a24;
+      --border: #2a2a3a;
+      --gradient-start: #0f0c29;
+      --gradient-end: #302b63;
+      --gold: #ffd700;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Bebas Neue', sans-serif;
+    }
+
+    /* Gradients */
+    .bg-gradient {
+      background: linear-gradient(135deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
+    }
+
+    .bg-pattern {
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(168, 85, 247, 0.15) 0%, transparent 50%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(236, 72, 151, 0.12) 0%, transparent 50%),
+        radial-gradient(ellipse 50% 30% at 50% 50%, rgba(168, 85, 247, 0.08) 0%, transparent 70%);
+    }
+
+    .accent-gradient {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+    }
+
+    .gold-gradient {
+      background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+    }
+
+    /* Background orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.6;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .orb-1 {
+      width: 400px;
+      height: 400px;
+      background: var(--accent);
+      top: -100px;
+      left: -100px;
+    }
+
+    .orb-2 {
+      width: 300px;
+      height: 300px;
+      background: var(--accent-secondary);
+      bottom: -50px;
+      right: -50px;
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+
+    .animate-fade-up {
+      animation: fadeUp 0.6s ease-out forwards;
+    }
+
+    .animate-fade-in {
+      animation: fadeIn 0.5s ease-out forwards;
+    }
+
+    .animate-shimmer {
+      animation: shimmer 2s infinite;
+    }
+
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+    .delay-4 { animation-delay: 0.4s; }
+    .delay-5 { animation-delay: 0.5s; }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .animate-fade-up, .animate-fade-in { animation: none; opacity: 1; }
+    }
+
+    /* Nav */
+    .nav-link {
+      position: relative;
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+      transition: width 0.3s ease;
+    }
+
+    .nav-link:hover::after {
+      width: 100%;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px;
+      transition: all 0.3s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(168, 85, 247, 0.3);
+      transform: translateY(-4px);
+    }
+
+    /* Feature card */
+    .feature-card {
+      background: linear-gradient(135deg, var(--card) 0%, var(--bg-secondary) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .feature-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(168, 85, 247, 0.4);
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+
+    .feature-card:hover img {
+      transform: scale(1.04);
+    }
+
+    /* Album card */
+    .album-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .album-card:hover {
+      border-color: rgba(168, 85, 247, 0.3);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+
+    .album-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      height: auto;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    .album-card:hover img {
+      transform: scale(1.05);
+    }
+
+    /* Playlist card */
+    .playlist-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 24px;
+      transition: all 0.3s ease;
+    }
+
+    .playlist-card:hover {
+      border-color: rgba(168, 85, 247, 0.3);
+      transform: translateY(-2px);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+
+    /* Pricing card */
+    .pricing-card {
+      position: relative;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 40px 32px;
+      border: 1px solid var(--border);
+      transition: all 0.3s ease;
+    }
+
+    .pricing-card.popular {
+      border-color: var(--accent);
+      transform: scale(1.02);
+    }
+
+    .pricing-card.popular:hover {
+      box-shadow: 0 0 40px rgba(168, 85, 247, 0.3);
+    }
+
+    /* Button */
+    .btn {
+      display: inline-block;
+      padding: 14px 32px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 1rem;
+      transition: all 0.2s;
+      cursor: pointer;
+      border: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(168, 85, 247, 0.4);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--fg);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(168, 85, 247, 0.1);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold), #ff8c00);
+      color: #0a0a0f;
+    }
+
+    .btn-gold:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(255, 140, 0, 0.4);
+    }
+
+    /* Input */
+    .input-field {
+      width: 100%;
+      padding: 16px 20px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--fg);
+      font-size: 1rem;
+      font-family: 'Space Grotesk', sans-serif;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    /* Status dot */
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .status-dot.admin { background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
+    .status-dot.user { background: #10b981; }
+
+    /* Chat messages */
+    .chat-message {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .chat-message.admin {
+      border-color: rgba(168, 85, 247, 0.45);
+      background: rgba(168, 85, 247, 0.12);
+    }
+
+    .chat-message > span:first-child {
+      font-weight: 700;
+      color: var(--accent);
+      margin-right: 4px;
+    }
+
+    /* Grid animations */
+    .grid-animation img {
+      transition: transform 0.3s ease;
+    }
+
+    .grid-animation:hover img {
+      transform: scale(1.05);
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .grid-animation img, .feature-card img, .album-card img { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background orbs -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="content min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="p-6 flex justify-between items-center mb-12 animate-fade-up">
+      <a href="#" class="text-3xl font-bold tracking-tighter font-display text-[var(--accent)]">HUSSTIFY</a>
+      <div class="flex items-center gap-8">
+        <a href="#features" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors text-sm">Features</a>
+        <a href="#live-room" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors text-sm">Live Room</a>
+        <a href="#pricing" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors text-sm">Pricing</a>
+        <a href="#live-room" class="btn btn-primary">Get Started</a>
+      </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="py-24 md:py-32 relative">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="grid lg:grid-cols-2 gap-12 items-center">
+
+          <!-- Hero Content -->
+          <div>
+            <span class="inline-block mb-6 px-4 py-2 rounded-full text-sm font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted)]">
+              Real-time audio sharing
+            </span>
+            <h1 class="text-5xl md:text-7xl lg:text-8xl font-extrabold leading-tight mb-8 animate-fade-up">
+              Elevate Your<br>
+              <span class="text-[var(--accent)]">Audio Experience</span>
+            </h1>
+            <p class="text-lg md:text-xl text-[var(--muted)] mb-10 max-w-xl animate-fade-up delay-1">
+              Share device audio across rooms, chat with friends, and create the ultimate sound system together.
+            </p>
+            <div class="flex flex-wrap gap-4 animate-fade-up delay-2">
+              <a href="#live-room" class="btn btn-primary">Create Room</a>
+              <a href="#live-room" class="btn btn-secondary">Join Room</a>
+            </div>
+          </div>
+
+          <!-- Hero Visual -->
+          <div class="relative animate-fade-up delay-2">
+            <div class="relative rounded-3xl overflow-hidden border border-[var(--border)] bg-[var(--card)] shadow-2xl shadow-purple-950/40">
+              <img
+                src="images/hero-audio.jpg"
+                alt="Wireless studio headphones and smart speaker surrounded by glowing purple and magenta soundwaves"
+                width="1152"
+                height="864"
+                fetchpriority="high"
+                class="w-full h-auto object-cover block"
+              >
+              <div class="absolute inset-0 bg-gradient-to-t from-[var(--bg)]/60 via-transparent to-transparent pointer-events-none"></div>
+            </div>
+
+            <!-- Room code badge -->
+            <div class="absolute -bottom-6 -left-4 md:-left-6 bg-[var(--card)]/95 backdrop-blur-md border border-[var(--border)] rounded-2xl px-6 py-4 shadow-xl shadow-black/50 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl accent-gradient flex items-center justify-center text-2xl font-bold text-white flex-shrink-0">8</div>
+              <div>
+                <div class="text-sm font-bold text-[var(--fg)]">Digit Room Code</div>
+                <div class="text-xs text-[var(--muted)]">Instant multi-device sync</div>
+              </div>
+            </div>
+
+            <!-- Connected devices -->
+            <div class="absolute -top-4 -right-2 md:-right-4 bg-[var(--card)]/95 backdrop-blur-md border border-[var(--border)] rounded-full px-3 py-2 shadow-xl flex items-center gap-2">
+              <div class="flex -space-x-2">
+                <div class="w-8 h-8 rounded-full bg-[var(--accent)] ring-2 ring-[var(--card)] flex items-center justify-center text-xs font-bold text-white">A</div>
+                <div class="w-8 h-8 rounded-full bg-[var(--accent-secondary)] ring-2 ring-[var(--card)] flex items-center justify-center text-xs font-bold text-white">B</div>
+                <div class="w-8 h-8 rounded-full bg-[#10b981] ring-2 ring-[var(--card)] flex items-center justify-center text-xs font-bold text-white">C</div>
+              </div>
+              <span class="text-xs text-[var(--muted)] pr-1">Live</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Room Section -->
+    <section id="live-room" class="py-24 relative">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-12 animate-fade-up">
+          <span class="inline-block px-4 py-2 rounded-full text-sm font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted)] mb-4">Live Rooms</span>
+          <h2 class="text-4xl md:text-5xl font-extrabold mb-4">Start Listening Together</h2>
+          <p class="text-[var(--muted)] max-w-2xl mx-auto">Create a private room with a secure 8-character code, or join a friend's room to sync playback and chat in real time.</p>
+        </div>
+
+        <!-- Connect View -->
+        <div id="connect-section" class="card max-w-2xl mx-auto">
+          <div class="grid md:grid-cols-2 gap-6 items-end">
+            <div>
+              <label for="room-code-input" class="block text-sm font-medium text-[var(--muted)] mb-2">Room Code</label>
+              <input
+                id="room-code-input"
+                type="text"
+                maxlength="8"
+                placeholder="e.g. A1B2C3D4"
+                autocomplete="off"
+                class="input-field uppercase tracking-widest"
+              >
+            </div>
+            <div class="flex gap-3">
+              <button id="join-room-btn" type="button" class="btn btn-secondary flex-1">Join Room</button>
+              <button id="new-room-btn" type="button" class="btn btn-primary flex-1">Create Room</button>
+            </div>
+          </div>
+          <p id="connection-status" class="text-xs text-[var(--muted)] mt-4">Requires the Node.js Socket.IO backend (<code class="text-[var(--fg)]">server.js</code>) for live rooms.</p>
+        </div>
+
+        <!-- Active Room View -->
+        <div id="room-section" class="hidden card max-w-5xl mx-auto">
+          <div class="flex flex-wrap justify-between items-center gap-4 pb-6 mb-6 border-b border-[var(--border)]">
+            <div>
+              <h3 id="room-title" class="text-2xl font-bold text-[var(--fg)]">Room</h3>
+              <p class="text-sm text-[var(--muted)] mt-1">
+                Admin: <span id="current-admin-name" class="text-[var(--fg)] font-medium">Admin</span>
+                <span class="mx-2">•</span>
+                <span id="admin-status">Only admin can control audio</span>
+              </p>
+            </div>
+            <button id="leave-room-btn" type="button" class="btn btn-secondary">Leave Room</button>
+          </div>
+
+          <div class="grid lg:grid-cols-3 gap-6">
+            <!-- Controls & Participants -->
+            <div class="space-y-6">
+              <div class="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5">
+                <h4 class="font-bold text-sm uppercase tracking-wider text-[var(--muted)] mb-4">Playback Controls</h4>
+                <div class="flex gap-3">
+                  <button id="play-btn" type="button" class="btn btn-primary flex-1 disabled:opacity-40 disabled:cursor-not-allowed">Play</button>
+                  <button id="stop-btn" type="button" class="btn btn-secondary flex-1 disabled:opacity-40 disabled:cursor-not-allowed">Stop</button>
+                </div>
+              </div>
+
+              <div class="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5">
+                <h4 class="font-bold text-sm uppercase tracking-wider text-[var(--muted)] mb-4">Connected Devices</h4>
+                <div id="participants-list" class="space-y-3"></div>
+              </div>
+
+              <div class="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5">
+                <label for="admin-promote-select" class="block font-bold text-sm uppercase tracking-wider text-[var(--muted)] mb-3">Transfer Admin</label>
+                <div class="space-y-3">
+                  <select id="admin-promote-select" class="input-field py-3"></select>
+                  <button id="promote-admin-btn" type="button" class="btn btn-gold w-full disabled:opacity-40 disabled:cursor-not-allowed">Promote Admin</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Room Chat -->
+            <div class="lg:col-span-2 flex flex-col bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5">
+              <h4 class="font-bold text-sm uppercase tracking-wider text-[var(--muted)] mb-4">Room Chat</h4>
+              <div id="chat-messages" class="flex-1 min-h-[280px] max-h-[420px] overflow-y-auto space-y-3 mb-4 pr-1"></div>
+              <div class="flex gap-3">
+                <input
+                  id="chat-input"
+                  type="text"
+                  maxlength="500"
+                  placeholder="Write a message..."
+                  autocomplete="off"
+                  class="input-field py-3"
+                >
+                <button id="send-chat-btn" type="button" class="btn btn-primary whitespace-nowrap">Send</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="py-24 bg-[var(--bg-secondary)]">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-16 animate-fade-up">
+          <span class="inline-block px-4 py-2 rounded-full text-sm font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted)]">Features</span>
+          <h2 class="text-4xl md:text-5xl font-extrabold mb-6">Built for Music Lovers</h2>
+          <p class="text-[var(--muted)] max-w-2xl mx-auto">Everything you need to share audio, discover music, and connect with friends in real-time.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+          <!-- Feature 1 -->
+          <div class="feature-card animate-fade-up delay-1">
+            <div class="overflow-hidden">
+              <img src="images/feature-lossless.jpg" alt="Gold-plated balanced audio jack and brushed aluminum DAC amplifier dial" width="1344" height="756" loading="lazy" decoding="async">
+            </div>
+            <div class="p-8">
+              <div class="w-12 h-12 rounded-xl bg-gradient mb-5 -mt-14 relative z-10 border border-[var(--border)] shadow-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                  <line x1="9" y1="9" x2="9.01" y2="9"/>
+                  <line x1="15" y1="9" x2="15.01" y2="9"/>
+                </svg>
+              </div>
+              <h3 class="text-xl font-bold mb-3">Lossless Audio</h3>
+              <p class="text-[var(--muted)] text-sm">High-fidelity audio sharing up to 24-bit/192kHz quality across all devices in your room.</p>
+            </div>
+          </div>
+
+          <!-- Feature 2 -->
+          <div class="feature-card animate-fade-up delay-2">
+            <div class="overflow-hidden">
+              <img src="images/feature-recommendations.jpg" alt="Translucent glowing vinyl discs and frosted-glass acoustic prisms refracting violet and magenta light" width="1344" height="756" loading="lazy" decoding="async">
+            </div>
+            <div class="p-8">
+              <div class="w-12 h-12 rounded-xl mb-5 -mt-14 relative z-10 border border-[var(--border)] shadow-lg flex items-center justify-center" style="background: linear-gradient(135deg, #ec4899, #f472b6);">
+                <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 2v4l10 4L12 22l-10-4L2 12v-4l10-4L12 2z"/>
+                </svg>
+              </div>
+              <h3 class="text-xl font-bold mb-3">Smart Recommendations</h3>
+              <p class="text-[var(--muted)] text-sm">The more you share, the smarter the suggestions. Discover new tracks based on your room's listening habits.</p>
+            </div>
+          </div>
+
+          <!-- Feature 3 -->
+          <div class="feature-card animate-fade-up delay-3">
+            <div class="overflow-hidden">
+              <img src="images/feature-memories.jpg" alt="Matte-black wireless headphones and frosted-glass cassette tape glowing softly on a dark surface" width="1344" height="756" loading="lazy" decoding="async">
+            </div>
+            <div class="p-8">
+              <div class="w-12 h-12 rounded-xl mb-5 -mt-14 relative z-10 border border-[var(--border)] shadow-lg flex items-center justify-center" style="background: linear-gradient(135deg, #10b981, #34d399);">
+                <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                  <path d="M2 17l10 5 10-5"/>
+                  <path d="M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <h3 class="text-xl font-bold mb-3">Offline Memories</h3>
+              <p class="text-[var(--muted)] text-sm">Save your favorite room configurations and audio settings for quick access anytime.</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Playlists Section -->
+    <section class="py-24 relative">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-16 animate-fade-up">
+          <h2 class="text-4xl md:text-5xl font-extrabold mb-6">Your Playlists</h2>
+          <p class="text-[var(--muted)]">Mix and match tracks from your favorite rooms</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+          <!-- Album 1 -->
+          <div class="album-card animate-fade-up delay-1 grid-animation">
+            <div class="overflow-hidden">
+              <img src="images/album-midnight-dreams.jpg" alt="Midnight Dreams album cover" width="1024" height="1024" loading="lazy" decoding="async">
+            </div>
+            <div class="p-6">
+              <h3 class="font-bold">Midnight Dreams</h3>
+              <p class="text-[var(--muted)] text-sm">Luna Eclipse • 2024</p>
+              <div class="mt-4 flex justify-between">
+                <span class="text-sm text-[var(--muted)]">120 songs</span>
+                <span class="text-sm">7hr 45min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Album 2 -->
+          <div class="album-card animate-fade-up delay-2 grid-animation">
+            <div class="overflow-hidden">
+              <img src="images/album-chill-vibes.jpg" alt="Chill Vibes album cover" width="1024" height="1024" loading="lazy" decoding="async">
+            </div>
+            <div class="p-6">
+              <h3 class="font-bold">Chill Vibes</h3>
+              <p class="text-[var(--muted)] text-sm">Various Artists • Relax</p>
+              <div class="mt-4 flex justify-between">
+                <span class="text-sm text-[var(--muted)]">85 tracks</span>
+                <span class="text-sm">4hr 20min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Album 3 -->
+          <div class="album-card animate-fade-up delay-3 grid-animation">
+            <div class="overflow-hidden">
+              <img src="images/album-workout-energy.jpg" alt="Workout Energy album cover" width="800" height="800" loading="lazy" decoding="async">
+            </div>
+            <div class="p-6">
+              <h3 class="font-bold">Workout Energy</h3>
+              <p class="text-[var(--muted)] text-sm">Cardio Beats • 2024</p>
+              <div class="mt-4 flex justify-between">
+                <span class="text-sm text-[var(--muted)]">95 tracks</span>
+                <span class="text-sm">5hr 12min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Album 4 -->
+          <div class="album-card animate-fade-up delay-1 grid-animation">
+            <div class="overflow-hidden">
+              <img src="images/album-late-night-jazz.jpg" alt="Late Night Jazz album cover" width="1024" height="1024" loading="lazy" decoding="async">
+            </div>
+            <div class="p-6">
+              <h3 class="font-bold">Late Night Jazz</h3>
+              <p class="text-[var(--muted)] text-sm">Smooth Sounds • 2024</p>
+              <div class="mt-4 flex justify-between">
+                <span class="text-sm text-[var(--muted)]">67 tracks</span>
+                <span class="text-sm">3hr 30min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Album 5 -->
+          <div class="album-card animate-fade-up delay-2 grid-animation">
+            <div class="overflow-hidden">
+              <img src="images/album-indie-discoveries.jpg" alt="Indie Discoveries album cover" width="800" height="800" loading="lazy" decoding="async">
+            </div>
+            <div class="p-6">
+              <h3 class="font-bold">Indie Discoveries</h3>
+              <p class="text-[var(--muted)] text-sm">Fresh Finds • 2024</p>
+              <div class="mt-4 flex justify-between">
+                <span class="text-sm text-[var(--muted)]">45 tracks</span>
+                <span class="text-sm">2hr 15min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Album 6 -->
+          <div class="album-card animate-fade-up delay-3 grid-animation">
+            <div class="overflow-hidden">
+              <img src="images/album-electronic-beats.jpg" alt="Electronic Beats album cover" width="800" height="800" loading="lazy" decoding="async">
+            </div>
+            <div class="p-6">
+              <h3 class="font-bold">Electronic Beats</h3>
+              <p class="text-[var(--muted)] text-sm">Synth Waves • 2024</p>
+              <div class="mt-4 flex justify-between">
+                <span class="text-sm text-[var(--muted)]">78 tracks</span>
+                <span class="text-sm">4hr 8min</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Artist Spotlight -->
+    <section class="py-24 bg-[var(--bg-secondary)]">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="grid lg:grid-cols-2 gap-16 items-center">
+
+          <div>
+            <span class="inline-block px-4 py-2 rounded-full text-sm font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted)]">Artists</span>
+            <h2 class="text-4xl md:text-5xl font-extrabold mb-6">Trending This Week</h2>
+            <p class="text-[var(--muted)] mb-8">Artists your room is currently listening to</p>
+
+            <div class="space-y-4">
+              <!-- Artist 1 -->
+              <div class="flex items-center gap-4 hover:text-[var(--accent)] transition-colors cursor-pointer">
+                <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 border border-[var(--border)]">
+                  <img src="images/artist-luna-eclipse.jpg" alt="Luna Eclipse portrait" width="1024" height="1024" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                </div>
+                <div>
+                  <h3 class="font-bold">Luna Eclipse</h3>
+                  <p class="text-[var(--muted)] text-sm">12.5M monthly listeners</p>
+                </div>
+              </div>
+
+              <!-- Artist 2 -->
+              <div class="flex items-center gap-4 hover:text-[var(--accent)] transition-colors cursor-pointer">
+                <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 border border-[var(--border)]">
+                  <img src="images/artist-the-midnight.jpg" alt="The Midnight portrait" width="1024" height="1024" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                </div>
+                <div>
+                  <h3 class="font-bold">The Midnight</h3>
+                  <p class="text-[var(--muted)] text-sm">8.2M monthly listeners</p>
+                </div>
+              </div>
+
+              <!-- Artist 3 -->
+              <div class="flex items-center gap-4 hover:text-[var(--accent)] transition-colors cursor-pointer">
+                <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 border border-[var(--border)]">
+                  <img src="images/artist-aurora-sky.jpg" alt="Aurora Sky portrait" width="1024" height="1024" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                </div>
+                <div>
+                  <h3 class="font-bold">Aurora Sky</h3>
+                  <p class="text-[var(--muted)] text-sm">15.8M monthly listeners</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-8 pt-8 border-t border-[var(--border)]">
+              <a href="#" class="text-[var(--accent)] hover:underline transition-colors text-sm">View All Artists</a>
+            </div>
+          </div>
+
+          <!-- Artist Card -->
+          <div class="relative rounded-3xl overflow-hidden border border-[var(--border)] shadow-2xl shadow-purple-950/30 min-h-[460px] lg:min-h-[520px] animate-fade-up">
+            <img src="images/session-mode.jpg" alt="Friends listening together to a smart speaker in Session Mode" width="1024" height="1024" loading="lazy" decoding="async" class="w-full h-full object-cover absolute inset-0">
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/60 to-transparent"></div>
+            <div class="relative z-10 h-full min-h-[460px] lg:min-h-[520px] flex flex-col justify-end p-8">
+              <h3 class="text-3xl font-bold text-white mb-2">Session Mode</h3>
+              <p class="text-white/85 mb-6 max-w-sm">Share audio with up to 50 devices simultaneously</p>
+              <div>
+                <a href="#live-room" class="btn btn-gold">Start Session</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="pricing" class="py-24 relative">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-16 animate-fade-up">
+          <h2 class="text-4xl md:text-5xl font-extrabold">Upgrade Your Experience</h2>
+          <p class="text-[var(--muted)] max-w-2xl mx-auto">Join millions of music lovers with premium features</p>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-6">
+
+          <!-- Free Plan -->
+          <div class="pricing-card animate-fade-up delay-1">
+            <h3 class="text-lg font-bold mb-2">Free</h3>
+            <p class="text-[var(--muted)] text-3xl mb-6">$0 <span class="text-[var(--muted)]/50">/ month</span></p>
+            <ul class="space-y-3 mb-8">
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Access to millions of songs</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Shuffle play only</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Ad-supported listening</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Standard audio quality</span>
+              </li>
+            </ul>
+            <button class="btn btn-secondary w-full">Get Started Free</button>
+          </div>
+
+          <!-- Popular Plan -->
+          <div class="pricing-card popular animate-fade-up delay-2">
+            <span class="absolute top-4 right-4 text-xs font-bold bg-[var(--accent)] text-[var(--bg)] rounded-full px-2 py-1">Most Popular</span>
+            <h3 class="text-lg font-bold mb-2">Premium</h3>
+            <p class="text-[var(--muted)] text-3xl mb-6">$9.99 <span class="text-[var(--muted)]/50">/ month</span></p>
+            <ul class="space-y-3 mb-8">
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--accent)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Ad-free music listening</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--accent)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Play any song, any time</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--accent)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Offline downloads</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--accent)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">High-quality audio (320kbps)</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--accent)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Unlimited skips</span>
+              </li>
+            </ul>
+            <button class="btn btn-primary w-full">Start Free Trial</button>
+          </div>
+
+          <!-- Family Plan -->
+          <div class="pricing-card animate-fade-up delay-3">
+            <h3 class="text-lg font-bold mb-2">Family</h3>
+            <p class="text-[var(--muted)] text-3xl mb-6">$14.99 <span class="text-[var(--muted)]/50">/ month</span></p>
+            <ul class="space-y-3 mb-8">
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">6 Premium accounts</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Block explicit music</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Family Mix playlist</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Separate listening history</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-4 h-4 text-[var(--muted)] mt-1 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                <span class="ml-3">Parental controls</span>
+              </li>
+            </ul>
+            <button class="btn btn-secondary w-full">Start Free Trial</button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="relative py-24 overflow-hidden bg-gradient">
+      <img
+        src="images/hero-audio.jpg"
+        alt=""
+        aria-hidden="true"
+        width="1152"
+        height="864"
+        loading="lazy" decoding="async"
+        class="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-screen pointer-events-none"
+      >
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0f0c29]/85 via-[#302b63]/70 to-[#0f0c29]/85 pointer-events-none"></div>
+      <div class="relative z-10 max-w-7xl mx-auto px-6 text-center">
+        <h2 class="text-5xl md:text-6xl font-extrabold text-white mb-6">Ready to Elevate Your Audio?</h2>
+        <p class="text-white/80 text-lg mb-10 max-w-2xl mx-auto">Join thousands of users sharing audio across rooms worldwide. No credit card required to start.</p>
+        <div class="flex flex-wrap justify-center gap-4">
+          <a href="#live-room" class="btn btn-primary px-8 py-4">Create Free Room</a>
+          <a href="#features" class="btn btn-secondary px-8 py-4">Learn More</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-16 bg-[var(--bg-secondary)] mt-auto">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
+
+          <div>
+            <h3 class="font-bold text-lg mb-4">HUSSTIFY</h3>
+            <p class="text-[var(--muted)]">Share audio, discover music, connect with friends. Built for real-time listening.</p>
+          </div>
+
+          <div>
+            <h4 class="font-bold text-lg mb-4">Product</h4>
+            <ul class="space-y-3">
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Features</a></li>
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Download</a></li>
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Roadmap</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 class="font-bold text-lg mb-4">Company</h4>
+            <ul class="space-y-3">
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">About</a></li>
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Careers</a></li>
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Press</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 class="font-bold text-lg mb-4">Legal</h4>
+            <ul class="space-y-3">
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Privacy</a></li>
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Terms</a></li>
+              <li><a href="#" class="text-[var(--muted)] hover:text-[var(--fg)] transition-colors">Cookies</a></li>
+            </ul>
+          </div>
+
+        </div>
+
+        <div class="pt-8 border-t border-[var(--border)] flex flex-col md:flex-row justify-between items-center text-[var(--muted)]">
+          <p class="mb-4 md:mb-0">2024 Husstify. All rights reserved.</p>
+          <div class="flex items-center gap-6">
+            <a href="#" class="text-[var(--muted)] hover:text-[var(--accent)] transition-colors">Twitter</a>
+            <a href="#" class="text-[var(--muted)] hover:text-[var(--accent)] transition-colors">Instagram</a>
+            <a href="#" class="text-[var(--muted)] hover:text-[var(--accent)] transition-colors">Discord</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { io } from 'https://cdn.socket.io/4.7.5/socket.io.esm.min.js';
+
+    const serverMeta = document.querySelector('meta[name="socket-server-url"]');
+    const configuredServerUrl = (window.HUSSTIFY_SERVER_URL || serverMeta?.content || '').trim();
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+    function resolveSocketServerUrl(rawUrl) {
+      if (!rawUrl) return null;
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.origin;
+        }
+      } catch {
+        // Invalid URL ignored
+      }
+      return null;
+    }
+
+    const socketServerUrl = resolveSocketServerUrl(configuredServerUrl);
+    const connectionStatus = document.getElementById('connection-status');
+
+    // Only connect automatically when an explicit backend URL is set or running locally.
+    // On static-only Vercel previews without a backend URL, avoid broken /socket.io/ polling loops.
+    const socket = socketServerUrl
+      ? io(socketServerUrl, { transports: ['websocket', 'polling'] })
+      : isLocalHost
+        ? io()
+        : null;
+
+    if (!socket && connectionStatus) {
+      connectionStatus.textContent = 'Live rooms are currently in preview mode. Set <meta name="socket-server-url"> to your deployed Socket.IO server URL to enable real-time sync.';
+    }
+
+    function requireSocket() {
+      if (!socket) {
+        alert('Live room backend is not configured yet. Deploy server.js (e.g. Railway/Render/Fly.io) and set the socket-server-url meta tag in index.html.');
+        return false;
+      }
+      return true;
+    }
+
+    // State
+    let currentRoomCode = '';
+    let userName = '';
+    let isAdmin = false;
+
+    // Validation helpers
+    const ROOM_CODE_PATTERN = /^[A-Z0-9]{8}$/;
+    const MAX_NAME_LENGTH = 32;
+    const MAX_MESSAGE_LENGTH = 500;
+
+    function normalizeText(value, maxLength) {
+      if (typeof value !== 'string') return '';
+      return value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLength);
+    }
+
+    function createEmptyMessage(text) {
+      const p = document.createElement('p');
+      p.className = 'text-[var(--muted)] text-center py-8';
+      p.textContent = text;
+      return p;
+    }
+
+    function createChatMessageElement(user, message, timestamp, isAdminMsg = false) {
+      const div = document.createElement('div');
+      div.className = isAdminMsg ? 'chat-message admin' : 'chat-message user';
+
+      const authorSpan = document.createElement('span');
+      authorSpan.textContent = `${typeof user === 'string' && user ? user : 'Anonymous'}:`;
+
+      const messageText = document.createTextNode(` ${typeof message === 'string' ? message : ''} `);
+
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'text-xs text-[var(--muted)]';
+      const parsedDate = new Date(timestamp);
+      timeSpan.textContent = Number.isNaN(parsedDate.getTime()) ? '' : parsedDate.toLocaleTimeString();
+
+      div.append(authorSpan, messageText, timeSpan);
+      return div;
+    }
+
+    // DOM Elements - Connect
+    const connectSection = document.getElementById('connect-section');
+    const joinRoomBtn = document.getElementById('join-room-btn');
+    const newRoomBtn = document.getElementById('new-room-btn');
+    const roomCodeInput = document.getElementById('room-code-input');
+
+    // DOM Elements - Room
+    const roomSection = document.getElementById('room-section');
+    const roomTitle = document.getElementById('room-title');
+    const participantsList = document.getElementById('participants-list');
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const sendChatBtn = document.getElementById('send-chat-btn');
+    const leaveRoomBtn = document.getElementById('leave-room-btn');
+    const playBtn = document.getElementById('play-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const currentAdminName = document.getElementById('current-admin-name');
+    const adminPromoteSelect = document.getElementById('admin-promote-select');
+    const promoteAdminBtn = document.getElementById('promote-admin-btn');
+    const adminStatus = document.getElementById('admin-status');
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      if (connectSection) connectSection.classList.remove('hidden');
+      if (roomSection) roomSection.classList.add('hidden');
+    });
+
+    // Join room
+    if (joinRoomBtn) {
+      joinRoomBtn.addEventListener('click', () => {
+        if (!requireSocket()) return;
+        const rawCode = roomCodeInput ? roomCodeInput.value : '';
+        const code = rawCode.trim().toUpperCase().replace(/-/g, '');
+
+        if (!ROOM_CODE_PATTERN.test(code)) {
+          alert('Please enter a valid 8-character alphanumeric room code');
+          return;
+        }
+
+        const enteredName = normalizeText(prompt('Enter your name:') || '', MAX_NAME_LENGTH);
+        userName = enteredName || 'User';
+        socket.emit('join-room', { roomCode: code, userName });
+      });
+    }
+
+    // Create new room
+    if (newRoomBtn) {
+      newRoomBtn.addEventListener('click', () => {
+        if (!requireSocket()) return;
+        socket.emit('create-room');
+      });
+    }
+
+    // Leave room
+    if (leaveRoomBtn) {
+      leaveRoomBtn.addEventListener('click', () => {
+        if (socket) socket.emit('leave-room');
+        currentRoomCode = '';
+        isAdmin = false;
+        if (roomSection) roomSection.classList.add('hidden');
+        if (connectSection) connectSection.classList.remove('hidden');
+      });
+    }
+
+    if (socket) {
+      // Handle room creation
+      socket.on('room-created', (data) => {
+        if (!data || !data.roomData) return;
+        currentRoomCode = data.roomCode;
+        userName = normalizeText(data.userName || 'Admin', MAX_NAME_LENGTH) || 'Admin';
+        isAdmin = true;
+
+        showRoomSection(data.roomCode, data.roomData);
+      });
+
+      // Handle room joining
+      socket.on('user-joined', (data) => {
+        if (!data) return;
+        const code = data.roomCode || currentRoomCode || (roomCodeInput ? roomCodeInput.value.trim().toUpperCase().replace(/-/g, '') : '');
+        const roomData = data.roomData || {
+          participants: Array.isArray(data.participants) ? data.participants : [],
+          chatMessages: Array.isArray(data.chatMessages) ? data.chatMessages : [],
+          adminId: data.adminId || ''
+        };
+        isAdmin = Boolean(roomData.adminId && roomData.adminId === socket.id);
+        showRoomSection(code, roomData);
+      });
+
+      socket.on('user-left', (data) => {
+        if (!data || !Array.isArray(data.participants)) return;
+        updateParticipantsList(data.participants);
+        if (data.adminId) {
+          isAdmin = data.adminId === socket.id;
+          updateAdminInfo(data.adminId, data.participants);
+          updateAdminControls(isAdmin);
+        }
+      });
+
+      socket.on('current-admin', (data) => {
+        if (!data || !data.adminId) return;
+        isAdmin = data.adminId === socket.id;
+        updateAdminControls(isAdmin);
+      });
+
+      socket.on('admin-transferred', (data) => {
+        if (!data || !data.newAdminId) return;
+        isAdmin = data.newAdminId === socket.id;
+        if (currentAdminName && typeof data.newAdminName === 'string') {
+          currentAdminName.textContent = data.newAdminName;
+        }
+        updateAdminControls(isAdmin);
+      });
+
+      socket.on('error', (data) => {
+        if (data && typeof data.message === 'string') {
+          alert(data.message);
+        }
+      });
+    }
+
+    function showRoomSection(code, roomData) {
+      currentRoomCode = code;
+      if (roomTitle) roomTitle.textContent = `Room: ${code}`;
+
+      // Update participants
+      updateParticipantsList(Array.isArray(roomData.participants) ? roomData.participants : []);
+
+      // Update chat
+      updateChatMessages(Array.isArray(roomData.chatMessages) ? roomData.chatMessages : []);
+
+      // Update admin info
+      updateAdminInfo(roomData.adminId, Array.isArray(roomData.participants) ? roomData.participants : []);
+
+      // Enable/disable controls
+      updateAdminControls(isAdmin);
+
+      // Show room, hide connect
+      if (connectSection) connectSection.classList.add('hidden');
+      if (roomSection) roomSection.classList.remove('hidden');
+
+      // Set room code display
+      if (roomCodeInput) roomCodeInput.value = code;
+    }
+
+    // Update participants (safe DOM construction — prevents XSS)
+    function updateParticipantsList(participants) {
+      if (!participantsList) return;
+      participantsList.replaceChildren();
+
+      if (participants.length === 0) {
+        participantsList.appendChild(createEmptyMessage('No devices connected yet'));
+        return;
+      }
+
+      participants.forEach((participant) => {
+        const dotClass = participant && participant.isAdmin ? 'status-dot admin' : 'status-dot user';
+
+        const div = document.createElement('div');
+        div.className = 'flex items-center gap-3';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'font-medium text-sm';
+        nameSpan.textContent = participant && typeof participant.name === 'string' ? participant.name : 'User';
+
+        const dotSpan = document.createElement('span');
+        dotSpan.className = `${dotClass} mr-3 w-4 h-4`;
+
+        div.append(nameSpan, dotSpan);
+        participantsList.appendChild(div);
+      });
+    }
+
+    // Update chat (safe DOM construction — prevents XSS)
+    function updateChatMessages(messages) {
+      if (!chatMessages) return;
+      chatMessages.replaceChildren();
+
+      if (messages.length === 0) {
+        chatMessages.appendChild(createEmptyMessage('Start a conversation'));
+        return;
+      }
+
+      messages.forEach((msg) => {
+        if (!msg) return;
+        const isAdminMsg = Boolean(msg.isAdmin || msg.user === 'Admin');
+        chatMessages.appendChild(createChatMessageElement(msg.user, msg.message, msg.timestamp, isAdminMsg));
+      });
+    }
+
+    // Update admin info
+    function updateAdminInfo(adminId, participants) {
+      if (currentAdminName) {
+        const admin = participants.find((p) => p && p.id === adminId);
+        currentAdminName.textContent = admin && typeof admin.name === 'string' ? admin.name : 'Admin';
+      }
+
+      // Update promote select
+      if (adminPromoteSelect) {
+        adminPromoteSelect.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Select a participant';
+        adminPromoteSelect.appendChild(placeholder);
+
+        participants.forEach((participant) => {
+          if (participant && !participant.isAdmin && typeof participant.id === 'string') {
+            const option = document.createElement('option');
+            option.value = participant.id;
+            option.textContent = typeof participant.name === 'string' ? participant.name : 'User';
+            adminPromoteSelect.appendChild(option);
+          }
+        });
+      }
+    }
+
+    // Update admin controls
+    function updateAdminControls(adminFlag) {
+      if (playBtn) playBtn.disabled = !adminFlag;
+      if (stopBtn) stopBtn.disabled = !adminFlag;
+      if (promoteAdminBtn) promoteAdminBtn.disabled = !adminFlag;
+      if (adminStatus) {
+        adminStatus.textContent = adminFlag
+          ? 'You are the admin - you can control audio'
+          : 'Only admin can control audio';
+      }
+    }
+
+    // Send chat message
+    if (sendChatBtn) {
+      sendChatBtn.addEventListener('click', () => {
+        if (!socket) return;
+        const message = normalizeText(chatInput ? chatInput.value : '', MAX_MESSAGE_LENGTH);
+        if (message && currentRoomCode) {
+          socket.emit('send-chat-message', { roomCode: currentRoomCode, message });
+          if (chatInput) chatInput.value = '';
+        }
+      });
+    }
+
+    if (chatInput && sendChatBtn) {
+      chatInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          sendChatBtn.click();
+        }
+      });
+    }
+
+    if (roomCodeInput && joinRoomBtn) {
+      roomCodeInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          joinRoomBtn.click();
+        }
+      });
+    }
+
+    // Play audio
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        if (socket && currentRoomCode) {
+          socket.emit('play-audio', { roomCode: currentRoomCode });
+        }
+      });
+    }
+
+    // Stop audio
+    if (stopBtn) {
+      stopBtn.addEventListener('click', () => {
+        if (socket && currentRoomCode) {
+          socket.emit('stop-audio', { roomCode: currentRoomCode });
+        }
+      });
+    }
+
+    // Admin transfer
+    if (promoteAdminBtn) {
+      promoteAdminBtn.addEventListener('click', () => {
+        if (!socket) return;
+        const newAdminId = adminPromoteSelect ? adminPromoteSelect.value : '';
+        if (newAdminId) {
+          socket.emit('transfer-admin', { newAdminId });
+        }
+      });
+    }
+
+    if (socket) {
+      // Socket listeners
+      socket.on('receive-chat-message', (data) => {
+        if (!data || !chatMessages) return;
+        const isAdminMsg = Boolean(data.isAdmin || data.user === 'Admin');
+        const messageEl = createChatMessageElement(data.user, data.message, data.timestamp, isAdminMsg);
+        chatMessages.insertBefore(messageEl, chatMessages.firstChild);
+      });
+
+      socket.on('audio-playback-started', (data) => {
+        if (playBtn) playBtn.disabled = true;
+        if (stopBtn) stopBtn.disabled = !isAdmin;
+        if (adminStatus) {
+          const name = data && typeof data.adminName === 'string' ? data.adminName : 'Admin';
+          adminStatus.textContent = `${name} is playing audio`;
+        }
+      });
+
+      socket.on('audio-playback-stopped', () => {
+        updateAdminControls(isAdmin);
+      });
+    }
+  </script>
+</body>
+</html>
