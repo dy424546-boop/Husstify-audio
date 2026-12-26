@@ -34,7 +34,7 @@ function isOriginAllowed(origin) {
 }
 
 const io = new Server(server, {
-  maxHttpBufferSize: 10000, // 10 KB cap against oversized payload DoS
+  maxHttpBufferSize: 64000, // 64 KB cap (large enough for WebRTC SDP, tight against DoS)
   cors: {
     origin(origin, callback) {
       // Allow same-origin non-browser requests with no Origin header only via HTTP;
@@ -80,7 +80,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self), display-capture=(self)');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader(
@@ -154,11 +154,13 @@ function removeParticipantFromRoom(socket) {
 
   // Reassign admin cleanly if the previous admin left or disconnected
   if (wasAdmin) {
+    room.isStreaming = false;
     const nextAdmin = room.participants[0];
     room.adminId = nextAdmin.id;
     room.participants.forEach((p) => {
       p.isAdmin = p.id === nextAdmin.id;
     });
+    io.to(roomCode).emit('audio-playback-stopped');
     io.to(roomCode).emit('admin-transferred', {
       newAdminId: nextAdmin.id,
       newAdminName: nextAdmin.name
@@ -232,6 +234,7 @@ io.on('connection', (socket) => {
       code: roomCode,
       participants: [{ id: socket.id, name: 'Admin', isAdmin: true }],
       adminId: socket.id,
+      isStreaming: false,
       chatMessages: []
     };
 
@@ -396,12 +399,14 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Transfer admin status exclusively to the new admin
+    // Transfer admin status exclusively to the new admin and stop any prior stream
+    room.isStreaming = false;
     room.adminId = newAdminId;
     room.participants.forEach((p) => {
       p.isAdmin = p.id === newAdminId;
     });
 
+    io.to(socket.roomCode).emit('audio-playback-stopped');
     // Notify room of admin change
     io.to(socket.roomCode).emit('admin-transferred', {
       newAdminId,
@@ -430,7 +435,9 @@ io.on('connection', (socket) => {
     }
 
     // Notify all participants that admin started playback
+    room.isStreaming = true;
     io.to(socket.roomCode).emit('audio-playback-started', {
+      adminId: socket.id,
       adminName: participant.name
     });
   });
@@ -455,7 +462,79 @@ io.on('connection', (socket) => {
     }
 
     // Notify all participants that audio stopped
+    room.isStreaming = false;
     io.to(socket.roomCode).emit('audio-playback-stopped');
+  });
+
+  // WebRTC signaling relay (admin -> listener offers, listener -> admin answers, ICE exchange)
+  socket.on('webrtc-offer', (payload) => {
+    if (isRateLimited(socket.id, 'webrtc-sdp', 60, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room || room.adminId !== socket.id) return;
+
+    const targetId = typeof payload.targetId === 'string' ? payload.targetId : '';
+    const sdp = payload.sdp;
+    if (!targetId || targetId === socket.id) return;
+    if (!room.participants.some((p) => p.id === targetId)) return;
+    if (!sdp || typeof sdp !== 'object' || sdp.type !== 'offer' || typeof sdp.sdp !== 'string' || sdp.sdp.length > 32000) {
+      return;
+    }
+
+    io.to(targetId).emit('webrtc-offer', {
+      fromId: socket.id,
+      sdp: { type: 'offer', sdp: sdp.sdp }
+    });
+  });
+
+  socket.on('webrtc-answer', (payload) => {
+    if (isRateLimited(socket.id, 'webrtc-sdp', 60, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room) return;
+    if (!room.participants.some((p) => p.id === socket.id)) return;
+
+    const targetId = typeof payload.targetId === 'string' ? payload.targetId : '';
+    const sdp = payload.sdp;
+    // Listeners only send answers back to the current room admin
+    if (!targetId || targetId !== room.adminId || targetId === socket.id) return;
+    if (!sdp || typeof sdp !== 'object' || sdp.type !== 'answer' || typeof sdp.sdp !== 'string' || sdp.sdp.length > 32000) {
+      return;
+    }
+
+    io.to(targetId).emit('webrtc-answer', {
+      fromId: socket.id,
+      sdp: { type: 'answer', sdp: sdp.sdp }
+    });
+  });
+
+  socket.on('webrtc-ice-candidate', (payload) => {
+    if (isRateLimited(socket.id, 'webrtc-ice', 300, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room) return;
+    if (!room.participants.some((p) => p.id === socket.id)) return;
+
+    const targetId = typeof payload.targetId === 'string' ? payload.targetId : '';
+    const candidate = payload.candidate;
+    if (!targetId || targetId === socket.id) return;
+    if (!room.participants.some((p) => p.id === targetId)) return;
+    // Restrict ICE exchange strictly between admin and listeners
+    if (socket.id !== room.adminId && targetId !== room.adminId) return;
+    if (!candidate || typeof candidate !== 'object' || typeof candidate.candidate !== 'string') return;
+    if (JSON.stringify(candidate).length > 4096) return;
+
+    io.to(targetId).emit('webrtc-ice-candidate', {
+      fromId: socket.id,
+      candidate: {
+        candidate: candidate.candidate,
+        sdpMid: typeof candidate.sdpMid === 'string' ? candidate.sdpMid : null,
+        sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : null
+      }
+    });
   });
 });
 

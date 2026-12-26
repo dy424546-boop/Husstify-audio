@@ -500,12 +500,40 @@
           <div class="grid lg:grid-cols-3 gap-6">
             <!-- Controls & Participants -->
             <div class="space-y-6">
-              <div class="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5">
-                <h4 class="font-bold text-sm uppercase tracking-wider text-[var(--muted)] mb-4">Playback Controls</h4>
-                <div class="flex gap-3">
-                  <button id="play-btn" type="button" class="btn btn-primary flex-1 disabled:opacity-40 disabled:cursor-not-allowed">Play</button>
-                  <button id="stop-btn" type="button" class="btn btn-secondary flex-1 disabled:opacity-40 disabled:cursor-not-allowed">Stop</button>
+              <div class="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+                <h4 class="font-bold text-sm uppercase tracking-wider text-[var(--muted)]">Playback Controls</h4>
+
+                <!-- Admin audio source picker -->
+                <div id="admin-audio-controls" class="space-y-3">
+                  <div>
+                    <label for="audio-source-select" class="block text-xs text-[var(--muted)] mb-1">Audio Source</label>
+                    <select id="audio-source-select" class="input-field py-2 text-sm">
+                      <option value="display">Tab / Device Audio</option>
+                      <option value="file">Audio File (MP3 / WAV / M4A)</option>
+                      <option value="mic">Microphone</option>
+                    </select>
+                  </div>
+                  <div id="audio-file-picker" class="hidden">
+                    <input id="audio-file-input" type="file" accept="audio/*" class="block w-full text-xs text-[var(--muted)] file:mr-3 file:py-2 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[var(--accent)] file:text-white cursor-pointer">
+                  </div>
+                  <audio id="local-audio-player" controls class="hidden w-full h-10"></audio>
+                  <div class="flex gap-3">
+                    <button id="play-btn" type="button" class="btn btn-primary flex-1 px-4 py-3 text-sm disabled:opacity-40 disabled:cursor-not-allowed">Share Audio</button>
+                    <button id="stop-btn" type="button" class="btn btn-secondary flex-1 px-4 py-3 text-sm disabled:opacity-40 disabled:cursor-not-allowed">Stop</button>
+                  </div>
                 </div>
+
+                <!-- Listener audio controls -->
+                <div id="listener-audio-controls" class="hidden space-y-3 pt-2 border-t border-[var(--border)]">
+                  <button id="enable-audio-btn" type="button" class="btn btn-gold w-full py-2.5 text-sm">Enable Audio</button>
+                  <div class="flex items-center gap-3">
+                    <label for="remote-volume" class="text-xs text-[var(--muted)]">Volume</label>
+                    <input id="remote-volume" type="range" min="0" max="1" step="0.05" value="1" class="flex-1 accent-[#a855f7]">
+                  </div>
+                </div>
+
+                <p id="audio-stream-status" class="text-xs text-[var(--muted)]">Idle — select an audio source and click Share Audio.</p>
+                <audio id="remote-audio" autoplay playsinline class="hidden"></audio>
               </div>
 
               <div class="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-5">
@@ -1044,6 +1072,24 @@
     let currentRoomCode = '';
     let userName = '';
     let isAdmin = false;
+    let currentAdminId = '';
+    let currentParticipants = [];
+    let isBroadcasting = false;
+    let localStream = null;
+    let localFileObjectUrl = null;
+    let fileAudioContext = null;
+    let fileAudioSourceNode = null;
+    let fileAudioDestination = null;
+    let listenerPeerConnection = null;
+    const outgoingPeers = new Map(); // listenerSocketId -> RTCPeerConnection
+    const pendingIceCandidates = new Map(); // remoteSocketId -> RTCIceCandidateInit[]
+
+    const RTC_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
 
     // Validation helpers
     const ROOM_CODE_PATTERN = /^[A-Z0-9]{8}$/;
@@ -1096,10 +1142,310 @@
     const leaveRoomBtn = document.getElementById('leave-room-btn');
     const playBtn = document.getElementById('play-btn');
     const stopBtn = document.getElementById('stop-btn');
+    const audioSourceSelect = document.getElementById('audio-source-select');
+    const audioFilePicker = document.getElementById('audio-file-picker');
+    const audioFileInput = document.getElementById('audio-file-input');
+    const localAudioPlayer = document.getElementById('local-audio-player');
+    const adminAudioControls = document.getElementById('admin-audio-controls');
+    const listenerAudioControls = document.getElementById('listener-audio-controls');
+    const enableAudioBtn = document.getElementById('enable-audio-btn');
+    const remoteVolume = document.getElementById('remote-volume');
+    const audioStreamStatus = document.getElementById('audio-stream-status');
+    const remoteAudio = document.getElementById('remote-audio');
     const currentAdminName = document.getElementById('current-admin-name');
     const adminPromoteSelect = document.getElementById('admin-promote-select');
     const promoteAdminBtn = document.getElementById('promote-admin-btn');
     const adminStatus = document.getElementById('admin-status');
+
+    function setStreamStatus(text, tone = 'muted') {
+      if (!audioStreamStatus) return;
+      audioStreamStatus.textContent = text;
+      audioStreamStatus.classList.remove('text-[var(--muted)]', 'text-emerald-400', 'text-amber-300', 'text-red-400');
+      if (tone === 'live') audioStreamStatus.classList.add('text-emerald-400');
+      else if (tone === 'warn') audioStreamStatus.classList.add('text-amber-300');
+      else if (tone === 'error') audioStreamStatus.classList.add('text-red-400');
+      else audioStreamStatus.classList.add('text-[var(--muted)]');
+    }
+
+    function queueIceCandidate(peerId, candidate) {
+      const list = pendingIceCandidates.get(peerId) || [];
+      list.push(candidate);
+      pendingIceCandidates.set(peerId, list);
+    }
+
+    async function flushIceCandidates(peerId, pc) {
+      const list = pendingIceCandidates.get(peerId);
+      if (!list || !list.length) return;
+      pendingIceCandidates.delete(peerId);
+      for (const candidate of list) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch {
+          // Ignore stale ICE candidates
+        }
+      }
+    }
+
+    function closeOutgoingPeer(peerId) {
+      const pc = outgoingPeers.get(peerId);
+      if (pc) {
+        pc.onicecandidate = null;
+        pc.onconnectionstatechange = null;
+        pc.close();
+        outgoingPeers.delete(peerId);
+      }
+      pendingIceCandidates.delete(peerId);
+    }
+
+    function closeListenerPeer() {
+      if (listenerPeerConnection) {
+        listenerPeerConnection.ontrack = null;
+        listenerPeerConnection.onicecandidate = null;
+        listenerPeerConnection.onconnectionstatechange = null;
+        listenerPeerConnection.close();
+        listenerPeerConnection = null;
+      }
+      if (remoteAudio) {
+        remoteAudio.srcObject = null;
+      }
+      if (currentAdminId) {
+        pendingIceCandidates.delete(currentAdminId);
+      }
+    }
+
+    async function sendOfferToListener(listenerId) {
+      if (!socket || !isAdmin || !localStream || !listenerId || listenerId === socket.id) return;
+      closeOutgoingPeer(listenerId);
+
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      outgoingPeers.set(listenerId, pc);
+
+      localStream.getAudioTracks().forEach((track) => {
+        pc.addTrack(track, localStream);
+      });
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate && socket) {
+          socket.emit('webrtc-ice-candidate', {
+            targetId: listenerId,
+            candidate: event.candidate.toJSON()
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          closeOutgoingPeer(listenerId);
+        }
+      };
+
+      try {
+        const offer = await pc.createOffer({ offerToReceiveAudio: false });
+        await pc.setLocalDescription(offer);
+        socket.emit('webrtc-offer', {
+          targetId: listenerId,
+          sdp: { type: offer.type, sdp: offer.sdp }
+        });
+      } catch (err) {
+        closeOutgoingPeer(listenerId);
+        console.error('Failed to create WebRTC offer:', err);
+      }
+    }
+
+    async function acquireAudioStream() {
+      const source = audioSourceSelect ? audioSourceSelect.value : 'display';
+
+      if (source === 'file') {
+        const file = audioFileInput && audioFileInput.files ? audioFileInput.files[0] : null;
+        if (!file || !localAudioPlayer) {
+          throw new Error('Please choose an audio file first.');
+        }
+
+        if (localFileObjectUrl) {
+          URL.revokeObjectURL(localFileObjectUrl);
+        }
+        localFileObjectUrl = URL.createObjectURL(file);
+        localAudioPlayer.src = localFileObjectUrl;
+        localAudioPlayer.classList.remove('hidden');
+        await localAudioPlayer.play();
+
+        if (typeof localAudioPlayer.captureStream === 'function') {
+          return localAudioPlayer.captureStream();
+        }
+        if (typeof localAudioPlayer.mozCaptureStream === 'function') {
+          return localAudioPlayer.mozCaptureStream();
+        }
+
+        // Web Audio fallback for browsers without HTMLMediaElement.captureStream()
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          throw new Error('Your browser does not support streaming audio files.');
+        }
+        if (!fileAudioContext) {
+          fileAudioContext = new AudioCtx();
+          fileAudioSourceNode = fileAudioContext.createMediaElementSource(localAudioPlayer);
+          fileAudioDestination = fileAudioContext.createMediaStreamDestination();
+          fileAudioSourceNode.connect(fileAudioDestination);
+          fileAudioSourceNode.connect(fileAudioContext.destination);
+        }
+        if (fileAudioContext.state === 'suspended') {
+          await fileAudioContext.resume();
+        }
+        return fileAudioDestination.stream;
+      }
+
+      if (source === 'mic') {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Microphone capture is not supported in this browser.');
+        }
+        return navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+      }
+
+      // Default: Tab / Device System Audio via getDisplayMedia
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        throw new Error('Device/tab audio sharing is not supported on this browser. Switch Audio Source to "Audio File" or "Microphone".');
+      }
+
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+
+      // Discard video track; Husstify streams audio only
+      displayStream.getVideoTracks().forEach((track) => {
+        track.stop();
+        displayStream.removeTrack(track);
+      });
+
+      const audioTracks = displayStream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        displayStream.getTracks().forEach((track) => track.stop());
+        throw new Error('No audio track was shared. In the share popup, make sure to check "Share tab audio" or "Share system audio".');
+      }
+
+      return displayStream;
+    }
+
+    async function startBroadcasting() {
+      if (!socket || !currentRoomCode || !isAdmin || isBroadcasting) return;
+
+      try {
+        setStreamStatus('Requesting audio access...', 'warn');
+        const stream = await acquireAudioStream();
+        const audioTracks = stream.getAudioTracks();
+        if (audioTracks.length === 0) {
+          stream.getTracks().forEach((t) => t.stop());
+          throw new Error('No audio track available to share.');
+        }
+
+        localStream = stream;
+        isBroadcasting = true;
+
+        // If user stops sharing from browser UI bar, stop broadcasting cleanly
+        audioTracks.forEach((track) => {
+          track.addEventListener('ended', () => {
+            if (isBroadcasting && audioSourceSelect?.value !== 'file') {
+              stopBroadcasting(true);
+            }
+          });
+        });
+
+        socket.emit('play-audio', { roomCode: currentRoomCode });
+
+        // Send WebRTC offers to all currently connected listeners
+        for (const participant of currentParticipants) {
+          if (participant && participant.id && participant.id !== socket.id) {
+            sendOfferToListener(participant.id);
+          }
+        }
+
+        const label = audioSourceSelect?.value === 'file'
+          ? 'audio file'
+          : audioSourceSelect?.value === 'mic'
+            ? 'microphone'
+            : 'device/tab audio';
+        setStreamStatus(`Live — sharing ${label} with room.`, 'live');
+        updateAdminControls(isAdmin);
+      } catch (err) {
+        stopBroadcasting(false);
+        const msg = err && err.message ? err.message : 'Could not start audio sharing.';
+        setStreamStatus(msg, 'error');
+        if (err && err.name !== 'NotAllowedError') {
+          alert(msg);
+        }
+      }
+    }
+
+    function stopBroadcasting(emitStop = true) {
+      for (const peerId of [...outgoingPeers.keys()]) {
+        closeOutgoingPeer(peerId);
+      }
+      if (localStream) {
+        localStream.getTracks().forEach((track) => {
+          try { track.stop(); } catch {}
+        });
+        localStream = null;
+      }
+      if (localAudioPlayer) {
+        localAudioPlayer.pause();
+        if (audioSourceSelect?.value !== 'file') {
+          localAudioPlayer.classList.add('hidden');
+        }
+      }
+      if (isBroadcasting && emitStop && socket && currentRoomCode && isAdmin) {
+        socket.emit('stop-audio', { roomCode: currentRoomCode });
+      }
+      isBroadcasting = false;
+      if (isAdmin) {
+        setStreamStatus('Idle — select an audio source and click Share Audio.', 'muted');
+      }
+      updateAdminControls(isAdmin);
+    }
+
+    async function tryPlayRemoteAudio() {
+      if (!remoteAudio || !remoteAudio.srcObject) return;
+      try {
+        await remoteAudio.play();
+        setStreamStatus('Receiving live audio from admin.', 'live');
+        if (enableAudioBtn) enableAudioBtn.textContent = remoteAudio.muted ? 'Unmute Audio' : 'Audio On';
+      } catch {
+        setStreamStatus('Audio ready — click "Enable Audio" to listen.', 'warn');
+        if (enableAudioBtn) enableAudioBtn.textContent = 'Enable Audio';
+      }
+    }
+
+    if (audioSourceSelect) {
+      audioSourceSelect.addEventListener('change', () => {
+        const isFile = audioSourceSelect.value === 'file';
+        if (audioFilePicker) audioFilePicker.classList.toggle('hidden', !isFile);
+        if (localAudioPlayer && !isFile) localAudioPlayer.classList.add('hidden');
+      });
+    }
+
+    if (enableAudioBtn && remoteAudio) {
+      enableAudioBtn.addEventListener('click', async () => {
+        if (!remoteAudio.srcObject) {
+          setStreamStatus('Waiting for admin to share audio...', 'muted');
+          return;
+        }
+        if (remoteAudio.paused) {
+          remoteAudio.muted = false;
+          await tryPlayRemoteAudio();
+        } else {
+          remoteAudio.muted = !remoteAudio.muted;
+          enableAudioBtn.textContent = remoteAudio.muted ? 'Unmute Audio' : 'Audio On';
+        }
+      });
+    }
+
+    if (remoteVolume && remoteAudio) {
+      remoteVolume.addEventListener('input', () => {
+        remoteAudio.volume = Number(remoteVolume.value);
+      });
+    }
 
     // Initialize
     document.addEventListener('DOMContentLoaded', () => {
@@ -1136,9 +1482,14 @@
     // Leave room
     if (leaveRoomBtn) {
       leaveRoomBtn.addEventListener('click', () => {
+        stopBroadcasting(true);
+        closeListenerPeer();
         if (socket) socket.emit('leave-room');
         currentRoomCode = '';
+        currentAdminId = '';
+        currentParticipants = [];
         isAdmin = false;
+        setStreamStatus('Idle — select an audio source and click Share Audio.', 'muted');
         if (roomSection) roomSection.classList.add('hidden');
         if (connectSection) connectSection.classList.remove('hidden');
       });
@@ -1149,6 +1500,7 @@
       socket.on('room-created', (data) => {
         if (!data || !data.roomData) return;
         currentRoomCode = data.roomCode;
+        currentAdminId = data.roomData.adminId || socket.id;
         userName = normalizeText(data.userName || 'Admin', MAX_NAME_LENGTH) || 'Admin';
         isAdmin = true;
 
@@ -1164,15 +1516,27 @@
           chatMessages: Array.isArray(data.chatMessages) ? data.chatMessages : [],
           adminId: data.adminId || ''
         };
+        currentAdminId = roomData.adminId || currentAdminId;
         isAdmin = Boolean(roomData.adminId && roomData.adminId === socket.id);
         showRoomSection(code, roomData);
+
+        if (isAdmin && isBroadcasting && localStream && data.id && data.id !== socket.id) {
+          sendOfferToListener(data.id);
+        } else if (!isAdmin && roomData.isStreaming) {
+          setStreamStatus('Admin is sharing audio — connecting...', 'warn');
+        }
       });
 
       socket.on('user-left', (data) => {
         if (!data || !Array.isArray(data.participants)) return;
+        if (data.id) closeOutgoingPeer(data.id);
+        currentParticipants = data.participants;
         updateParticipantsList(data.participants);
         if (data.adminId) {
-          isAdmin = data.adminId === socket.id;
+          currentAdminId = data.adminId;
+          const becameAdmin = data.adminId === socket.id;
+          if (!becameAdmin && isBroadcasting) stopBroadcasting(false);
+          isAdmin = becameAdmin;
           updateAdminInfo(data.adminId, data.participants);
           updateAdminControls(isAdmin);
         }
@@ -1180,17 +1544,99 @@
 
       socket.on('current-admin', (data) => {
         if (!data || !data.adminId) return;
+        currentAdminId = data.adminId;
         isAdmin = data.adminId === socket.id;
         updateAdminControls(isAdmin);
       });
 
       socket.on('admin-transferred', (data) => {
         if (!data || !data.newAdminId) return;
+        const wasAdmin = isAdmin;
+        currentAdminId = data.newAdminId;
         isAdmin = data.newAdminId === socket.id;
+        if (wasAdmin && !isAdmin) {
+          stopBroadcasting(false);
+        }
+        closeListenerPeer();
         if (currentAdminName && typeof data.newAdminName === 'string') {
           currentAdminName.textContent = data.newAdminName;
         }
         updateAdminControls(isAdmin);
+      });
+
+      // WebRTC signaling handlers
+      socket.on('webrtc-offer', async (data) => {
+        if (!data || !data.sdp || !data.fromId || isAdmin) return;
+        if (currentAdminId && data.fromId !== currentAdminId) return;
+
+        closeListenerPeer();
+        const pc = new RTCPeerConnection(RTC_CONFIG);
+        listenerPeerConnection = pc;
+
+        pc.ontrack = (event) => {
+          if (!remoteAudio) return;
+          const [remoteStream] = event.streams;
+          remoteAudio.srcObject = remoteStream || new MediaStream([event.track]);
+          remoteAudio.volume = remoteVolume ? Number(remoteVolume.value) : 1;
+          tryPlayRemoteAudio();
+        };
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate && socket) {
+            socket.emit('webrtc-ice-candidate', {
+              targetId: data.fromId,
+              candidate: event.candidate.toJSON()
+            });
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === 'connected') {
+            tryPlayRemoteAudio();
+          } else if (pc.connectionState === 'failed') {
+            setStreamStatus('Audio connection failed — ask admin to restart sharing.', 'error');
+          }
+        };
+
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          await flushIceCandidates(data.fromId, pc);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit('webrtc-answer', {
+            targetId: data.fromId,
+            sdp: { type: answer.type, sdp: answer.sdp }
+          });
+        } catch (err) {
+          console.error('Failed to handle WebRTC offer:', err);
+          setStreamStatus('Could not establish audio stream.', 'error');
+        }
+      });
+
+      socket.on('webrtc-answer', async (data) => {
+        if (!data || !data.sdp || !data.fromId || !isAdmin) return;
+        const pc = outgoingPeers.get(data.fromId);
+        if (!pc) return;
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          await flushIceCandidates(data.fromId, pc);
+        } catch (err) {
+          console.error('Failed to handle WebRTC answer:', err);
+        }
+      });
+
+      socket.on('webrtc-ice-candidate', async (data) => {
+        if (!data || !data.candidate || !data.fromId) return;
+        const pc = isAdmin ? outgoingPeers.get(data.fromId) : listenerPeerConnection;
+        if (!pc || !pc.remoteDescription) {
+          queueIceCandidate(data.fromId, data.candidate);
+          return;
+        }
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+        } catch {
+          // Ignore stale ICE candidates
+        }
       });
 
       socket.on('error', (data) => {
@@ -1202,16 +1648,17 @@
 
     function showRoomSection(code, roomData) {
       currentRoomCode = code;
+      currentParticipants = Array.isArray(roomData.participants) ? roomData.participants : [];
       if (roomTitle) roomTitle.textContent = `Room: ${code}`;
 
       // Update participants
-      updateParticipantsList(Array.isArray(roomData.participants) ? roomData.participants : []);
+      updateParticipantsList(currentParticipants);
 
       // Update chat
       updateChatMessages(Array.isArray(roomData.chatMessages) ? roomData.chatMessages : []);
 
       // Update admin info
-      updateAdminInfo(roomData.adminId, Array.isArray(roomData.participants) ? roomData.participants : []);
+      updateAdminInfo(roomData.adminId, currentParticipants);
 
       // Enable/disable controls
       updateAdminControls(isAdmin);
@@ -1297,13 +1744,18 @@
 
     // Update admin controls
     function updateAdminControls(adminFlag) {
-      if (playBtn) playBtn.disabled = !adminFlag;
-      if (stopBtn) stopBtn.disabled = !adminFlag;
+      if (adminAudioControls) adminAudioControls.classList.toggle('hidden', !adminFlag);
+      if (listenerAudioControls) listenerAudioControls.classList.toggle('hidden', adminFlag);
+      if (playBtn) playBtn.disabled = !adminFlag || isBroadcasting;
+      if (stopBtn) stopBtn.disabled = !adminFlag || !isBroadcasting;
       if (promoteAdminBtn) promoteAdminBtn.disabled = !adminFlag;
       if (adminStatus) {
         adminStatus.textContent = adminFlag
-          ? 'You are the admin - you can control audio'
-          : 'Only admin can control audio';
+          ? (isBroadcasting ? 'You are sharing live audio' : 'You are the admin - you can share audio')
+          : 'Only admin can share audio';
+      }
+      if (!adminFlag && !listenerPeerConnection && audioStreamStatus && audioStreamStatus.textContent.startsWith('Idle')) {
+        setStreamStatus('Waiting for admin to share audio...', 'muted');
       }
     }
 
@@ -1337,21 +1789,17 @@
       });
     }
 
-    // Play audio
+    // Play / Share audio
     if (playBtn) {
       playBtn.addEventListener('click', () => {
-        if (socket && currentRoomCode) {
-          socket.emit('play-audio', { roomCode: currentRoomCode });
-        }
+        startBroadcasting();
       });
     }
 
     // Stop audio
     if (stopBtn) {
       stopBtn.addEventListener('click', () => {
-        if (socket && currentRoomCode) {
-          socket.emit('stop-audio', { roomCode: currentRoomCode });
-        }
+        stopBroadcasting(true);
       });
     }
 
@@ -1376,15 +1824,24 @@
       });
 
       socket.on('audio-playback-started', (data) => {
+        if (data && data.adminId) currentAdminId = data.adminId;
         if (playBtn) playBtn.disabled = true;
         if (stopBtn) stopBtn.disabled = !isAdmin;
+        const name = data && typeof data.adminName === 'string' ? data.adminName : 'Admin';
         if (adminStatus) {
-          const name = data && typeof data.adminName === 'string' ? data.adminName : 'Admin';
-          adminStatus.textContent = `${name} is playing audio`;
+          adminStatus.textContent = `${name} is sharing audio`;
+        }
+        if (!isAdmin) {
+          setStreamStatus(`${name} started sharing audio — connecting...`, 'warn');
         }
       });
 
       socket.on('audio-playback-stopped', () => {
+        if (!isAdmin) {
+          closeListenerPeer();
+          setStreamStatus('Waiting for admin to share audio...', 'muted');
+          if (enableAudioBtn) enableAudioBtn.textContent = 'Enable Audio';
+        }
         updateAdminControls(isAdmin);
       });
     }
