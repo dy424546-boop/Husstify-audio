@@ -14,7 +14,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS || `http://localhost:${PORT},http://127.0.0.1:${PORT}`)
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean)
 );
 
@@ -459,6 +459,6 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`Husstify server running on port ${PORT}`);
 });

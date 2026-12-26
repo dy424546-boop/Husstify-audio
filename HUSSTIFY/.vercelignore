@@ -1,0 +1,14 @@
+server.js
+package.json
+package-lock.json
+render.yaml
+railway.json
+scripts
+README.md
+node_modules
+public
+.env
+.env.*
+.git
+.gitignore
+.vercel

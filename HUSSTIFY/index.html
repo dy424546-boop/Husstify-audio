@@ -462,8 +462,8 @@
         </div>
 
         <!-- Connect View -->
-        <div id="connect-section" class="card max-w-2xl mx-auto">
-          <div class="grid md:grid-cols-2 gap-6 items-end">
+        <div id="connect-section" class="card max-w-3xl mx-auto">
+          <div class="grid md:grid-cols-[1fr_auto] gap-6 items-end">
             <div>
               <label for="room-code-input" class="block text-sm font-medium text-[var(--muted)] mb-2">Room Code</label>
               <input
@@ -476,8 +476,8 @@
               >
             </div>
             <div class="flex gap-3">
-              <button id="join-room-btn" type="button" class="btn btn-secondary flex-1">Join Room</button>
-              <button id="new-room-btn" type="button" class="btn btn-primary flex-1">Create Room</button>
+              <button id="join-room-btn" type="button" class="btn btn-secondary whitespace-nowrap">Join Room</button>
+              <button id="new-room-btn" type="button" class="btn btn-primary whitespace-nowrap">Create Room</button>
             </div>
           </div>
           <p id="connection-status" class="text-xs text-[var(--muted)] mt-4">Requires the Node.js Socket.IO backend (<code class="text-[var(--fg)]">server.js</code>) for live rooms.</p>
@@ -1013,12 +1013,29 @@
         : null;
 
     if (!socket && connectionStatus) {
-      connectionStatus.textContent = 'Live rooms are currently in preview mode. Set <meta name="socket-server-url"> to your deployed Socket.IO server URL to enable real-time sync.';
+      connectionStatus.textContent = 'Live rooms are not connected to a backend yet. Deploy server.js (e.g. Render/Railway), set BACKEND_URL in Vercel Environment Variables, and redeploy.';
+    } else if (socket && connectionStatus) {
+      connectionStatus.textContent = 'Connecting to live room server...';
+      socket.on('connect', () => {
+        connectionStatus.textContent = 'Connected to live room server.';
+        connectionStatus.classList.remove('text-[var(--muted)]', 'text-red-400');
+        connectionStatus.classList.add('text-emerald-400');
+      });
+      socket.on('disconnect', () => {
+        connectionStatus.textContent = 'Disconnected from live room server. Reconnecting...';
+        connectionStatus.classList.remove('text-emerald-400', 'text-red-400');
+        connectionStatus.classList.add('text-[var(--muted)]');
+      });
+      socket.on('connect_error', () => {
+        connectionStatus.textContent = 'Unable to reach live room server (it may be waking up—please wait a moment).';
+        connectionStatus.classList.remove('text-emerald-400', 'text-[var(--muted)]');
+        connectionStatus.classList.add('text-red-400');
+      });
     }
 
     function requireSocket() {
       if (!socket) {
-        alert('Live room backend is not configured yet. Deploy server.js (e.g. Railway/Render/Fly.io) and set the socket-server-url meta tag in index.html.');
+        alert('Live room backend is not connected yet. Deploy server.js (Render or Railway), add BACKEND_URL to Vercel Environment Variables, and redeploy.');
         return false;
       }
       return true;
