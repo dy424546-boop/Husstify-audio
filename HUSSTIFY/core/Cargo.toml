@@ -1,0 +1,22 @@
+[package]
+name = "husstify-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Transport-agnostic clock sync, playout scheduling and packet framing shared by the Husstify Android and desktop apps"
+license = "MIT"
+repository = "https://github.com/dy424546-boop/Husstify-audio"
+
+[lib]
+name = "husstify_core"
+path = "src/lib.rs"
+
+# Deliberately empty: the timing core must be testable anywhere, including CI
+# containers with no network access. OS capture lives behind the feature below.
+[dependencies]
+
+[features]
+default = []
+# Adds OS audio capture + LAN discovery. Requires the real dependencies:
+#   native-capture = ["dep:cpal", "dep:mdns-sd"]
+# Kept commented out so `cargo test` never needs to reach crates.io.
