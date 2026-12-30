@@ -19,3 +19,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Rust build output (core/, desktop/, android/core-jni)
+target/
+Cargo.lock

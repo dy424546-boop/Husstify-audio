@@ -493,6 +493,13 @@
                 <span class="mx-2">•</span>
                 <span id="admin-status">Only admin can control audio</span>
               </p>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] text-[var(--muted)]">
+                  <span id="transport-dot" class="h-2 w-2 rounded-full bg-[var(--muted)]"></span>
+                  <span id="transport-label">Not connected</span>
+                </span>
+                <span id="sync-readout" class="text-[11px] text-[var(--muted)]">Sync: measuring…</span>
+              </div>
             </div>
             <button id="leave-room-btn" type="button" class="btn btn-secondary">Leave Room</button>
           </div>
@@ -508,7 +515,7 @@
                   <div>
                     <label for="audio-source-select" class="block text-xs text-[var(--muted)] mb-1">Audio Source</label>
                     <select id="audio-source-select" class="input-field py-2 text-sm">
-                      <option value="display">Tab / Device Audio</option>
+                      <option value="display">Tab / System Audio (what is playing now)</option>
                       <option value="file">Audio File (MP3 / WAV / M4A)</option>
                       <option value="mic">Microphone</option>
                     </select>
@@ -517,10 +524,36 @@
                     <input id="audio-file-input" type="file" accept="audio/*" class="block w-full text-xs text-[var(--muted)] file:mr-3 file:py-2 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[var(--accent)] file:text-white cursor-pointer">
                   </div>
                   <audio id="local-audio-player" controls class="hidden w-full h-10"></audio>
+
+                  <div id="capture-options" class="space-y-2">
+                    <label class="flex items-start gap-2 text-xs text-[var(--muted)] cursor-pointer">
+                      <input id="mix-mic-toggle" type="checkbox" class="mt-0.5 accent-[#a855f7]">
+                      <span>Also mix my microphone (talk over the audio)</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs text-[var(--muted)] cursor-pointer">
+                      <input id="monitor-toggle" type="checkbox" checked class="mt-0.5 accent-[#a855f7]">
+                      <span>Play the shared audio on this device too</span>
+                    </label>
+                  </div>
+
                   <div class="flex gap-3">
                     <button id="play-btn" type="button" class="btn btn-primary flex-1 px-4 py-3 text-sm disabled:opacity-40 disabled:cursor-not-allowed">Share Audio</button>
                     <button id="stop-btn" type="button" class="btn btn-secondary flex-1 px-4 py-3 text-sm disabled:opacity-40 disabled:cursor-not-allowed">Stop</button>
                   </div>
+
+                  <p id="capture-support-note" class="text-[11px] leading-relaxed text-[var(--muted)]"></p>
+
+                  <details class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3">
+                    <summary class="cursor-pointer text-xs font-semibold text-[var(--fg)]">Why can't I share my device's audio?</summary>
+                    <div class="mt-2 space-y-2 text-[11px] leading-relaxed text-[var(--muted)]">
+                      <p><b class="text-[var(--fg)]">This is a browser rule, not a Husstify bug.</b> No website is allowed to record what your speakers are playing. There is no web API for "device output". A page can only capture a <i>tab</i>, a <i>whole screen</i>, a <i>microphone</i>, or a file you hand it.</p>
+                      <p><b class="text-[var(--fg)]">Chrome / Edge (desktop)</b> — choose a <b>Chrome Tab</b> and tick <b>Also share tab audio</b>. For native apps (Spotify desktop, VLC, a game) choose <b>Entire Screen</b> and tick <b>Share system audio</b> — available on Windows, ChromeOS and Linux with PipeWire; <b>macOS does not offer system audio</b> at all.</p>
+                      <p><b class="text-[var(--fg)]">Firefox</b> — cannot capture tab audio. Share the screen on Windows and tick <i>Share audio</i>.</p>
+                      <p><b class="text-[var(--fg)]">Safari, iPhone, iPad, Android</b> — no screen-audio capture exists. Use <b>Audio File</b> or <b>Microphone</b>.</p>
+                      <p><b class="text-[var(--fg)]">Cleanest option:</b> <b>Audio File</b> streams the file directly at full quality — no screen-share prompt, no tab-audio limits, works in every browser.</p>
+                      <p>All capture also requires a secure origin (<b>https://</b> or <b>localhost</b>).</p>
+                    </div>
+                  </details>
                 </div>
 
                 <!-- Listener audio controls -->
@@ -640,107 +673,345 @@
       </div>
     </section>
 
-    <!-- Playlists Section -->
+        <!-- Playlists Section -->
     <section class="py-24 relative">
       <div class="max-w-7xl mx-auto px-6">
         <div class="text-center mb-16 animate-fade-up">
           <h2 class="text-4xl md:text-5xl font-extrabold mb-6">Your Playlists</h2>
-          <p class="text-[var(--muted)]">Mix and match tracks from your favorite rooms</p>
+          <p class="text-[var(--muted)] max-w-2xl mx-auto">Six moods, real tracks. Tap any song to hear it on Spotify, or jump straight into a popular playlist for that category.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
-          <!-- Album 1 -->
+          <!-- Midnight Dreams -->
           <div class="album-card animate-fade-up delay-1 grid-animation">
-            <div class="overflow-hidden">
-              <img src="images/album-midnight-dreams.jpg" alt="Midnight Dreams album cover" width="1024" height="1024" loading="lazy" decoding="async">
+            <div class="relative overflow-hidden">
+              <img src="images/album-midnight-dreams.jpg" alt="Midnight Dreams playlist cover" width="1024" height="1024" loading="lazy" decoding="async">
+              <span class="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)] backdrop-blur">
+                Late night
+              </span>
             </div>
             <div class="p-6">
-              <h3 class="font-bold">Midnight Dreams</h3>
-              <p class="text-[var(--muted)] text-sm">Luna Eclipse • 2024</p>
-              <div class="mt-4 flex justify-between">
-                <span class="text-sm text-[var(--muted)]">120 songs</span>
-                <span class="text-sm">7hr 45min</span>
+              <h3 class="text-lg font-bold">Midnight Dreams</h3>
+              <p class="text-[var(--muted)] text-xs mt-1">Dreamy synthpop • 120 songs • 7 hr 45 min</p>
+
+              <ul class="mt-4 space-y-1.5">
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">1</span>
+                    <a href="https://open.spotify.com/search/Blinding%20Lights%20The%20Weeknd" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Blinding Lights</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">The Weeknd</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">2</span>
+                    <a href="https://open.spotify.com/search/Midnight%20City%20M83" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Midnight City</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">M83</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">3</span>
+                    <a href="https://open.spotify.com/search/Nightcall%20Kavinsky" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Nightcall</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Kavinsky</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">4</span>
+                    <a href="https://open.spotify.com/search/Save%20Your%20Tears%20The%20Weeknd" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Save Your Tears</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">The Weeknd</span>
+                  </li>
+              </ul>
+
+              <p class="mt-4 text-[11px] text-[var(--muted)]">
+                Popular playlists: <a href="https://open.spotify.com/search/Night%20Rider%20playlist" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Night Rider</a> · <a href="https://open.spotify.com/search/synthwave%20mix" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Synthwave</a>
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href="https://open.spotify.com/search/Night%20Rider%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Spotify
+                </a>
+                <a href="https://music.youtube.com/search?q=Night%20Rider%20playlist%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red-400"></span> YouTube Music
+                </a>
               </div>
             </div>
           </div>
 
-          <!-- Album 2 -->
+          <!-- Chill Vibes -->
           <div class="album-card animate-fade-up delay-2 grid-animation">
-            <div class="overflow-hidden">
-              <img src="images/album-chill-vibes.jpg" alt="Chill Vibes album cover" width="1024" height="1024" loading="lazy" decoding="async">
+            <div class="relative overflow-hidden">
+              <img src="images/album-chill-vibes.jpg" alt="Chill Vibes playlist cover" width="1024" height="1024" loading="lazy" decoding="async">
+              <span class="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)] backdrop-blur">
+                Chill
+              </span>
             </div>
             <div class="p-6">
-              <h3 class="font-bold">Chill Vibes</h3>
-              <p class="text-[var(--muted)] text-sm">Various Artists • Relax</p>
-              <div class="mt-4 flex justify-between">
-                <span class="text-sm text-[var(--muted)]">85 tracks</span>
-                <span class="text-sm">4hr 20min</span>
+              <h3 class="text-lg font-bold">Chill Vibes</h3>
+              <p class="text-[var(--muted)] text-xs mt-1">Lo-fi & easy listening • 85 tracks • 4 hr 20 min</p>
+
+              <ul class="mt-4 space-y-1.5">
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">1</span>
+                    <a href="https://open.spotify.com/search/Sunflower%20Post%20Malone%2C%20Swae%20Lee" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Sunflower</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Post Malone, Swae Lee</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">2</span>
+                    <a href="https://open.spotify.com/search/Best%20Part%20Daniel%20Caesar%2C%20H.E.R." target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Best Part</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Daniel Caesar, H.E.R.</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">3</span>
+                    <a href="https://open.spotify.com/search/Golden%20Hour%20JVKE" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Golden Hour</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">JVKE</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">4</span>
+                    <a href="https://open.spotify.com/search/Sunday%20Morning%20Maroon%205" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Sunday Morning</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Maroon 5</span>
+                  </li>
+              </ul>
+
+              <p class="mt-4 text-[11px] text-[var(--muted)]">
+                Popular playlists: <a href="https://open.spotify.com/search/Chill%20Hits%20playlist" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Chill Hits</a> · <a href="https://open.spotify.com/search/lofi%20beats" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Lo-Fi Beats</a>
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href="https://open.spotify.com/search/Chill%20Hits%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Spotify
+                </a>
+                <a href="https://music.youtube.com/search?q=Chill%20Hits%20playlist%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red-400"></span> YouTube Music
+                </a>
               </div>
             </div>
           </div>
 
-          <!-- Album 3 -->
+          <!-- Workout Energy -->
           <div class="album-card animate-fade-up delay-3 grid-animation">
-            <div class="overflow-hidden">
-              <img src="images/album-workout-energy.jpg" alt="Workout Energy album cover" width="800" height="800" loading="lazy" decoding="async">
+            <div class="relative overflow-hidden">
+              <img src="images/album-workout-energy.jpg" alt="Workout Energy playlist cover" width="800" height="800" loading="lazy" decoding="async">
+              <span class="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)] backdrop-blur">
+                Workout
+              </span>
             </div>
             <div class="p-6">
-              <h3 class="font-bold">Workout Energy</h3>
-              <p class="text-[var(--muted)] text-sm">Cardio Beats • 2024</p>
-              <div class="mt-4 flex justify-between">
-                <span class="text-sm text-[var(--muted)]">95 tracks</span>
-                <span class="text-sm">5hr 12min</span>
+              <h3 class="text-lg font-bold">Workout Energy</h3>
+              <p class="text-[var(--muted)] text-xs mt-1">Cardio & lift • 95 tracks • 5 hr 12 min</p>
+
+              <ul class="mt-4 space-y-1.5">
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">1</span>
+                    <a href="https://open.spotify.com/search/Stronger%20Kanye%20West" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Stronger</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Kanye West</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">2</span>
+                    <a href="https://open.spotify.com/search/Till%20I%20Collapse%20Eminem" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Till I Collapse</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Eminem</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">3</span>
+                    <a href="https://open.spotify.com/search/Levels%20Avicii" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Levels</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Avicii</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">4</span>
+                    <a href="https://open.spotify.com/search/Eye%20of%20the%20Tiger%20Survivor" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Eye of the Tiger</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Survivor</span>
+                  </li>
+              </ul>
+
+              <p class="mt-4 text-[11px] text-[var(--muted)]">
+                Popular playlists: <a href="https://open.spotify.com/search/Beast%20Mode%20playlist" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Beast Mode</a> · <a href="https://open.spotify.com/search/gym%20workout%20music" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Workout</a>
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href="https://open.spotify.com/search/Beast%20Mode%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Spotify
+                </a>
+                <a href="https://music.youtube.com/search?q=Beast%20Mode%20playlist%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red-400"></span> YouTube Music
+                </a>
               </div>
             </div>
           </div>
 
-          <!-- Album 4 -->
+          <!-- Late Night Jazz -->
           <div class="album-card animate-fade-up delay-1 grid-animation">
-            <div class="overflow-hidden">
-              <img src="images/album-late-night-jazz.jpg" alt="Late Night Jazz album cover" width="1024" height="1024" loading="lazy" decoding="async">
+            <div class="relative overflow-hidden">
+              <img src="images/album-late-night-jazz.jpg" alt="Late Night Jazz playlist cover" width="1024" height="1024" loading="lazy" decoding="async">
+              <span class="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)] backdrop-blur">
+                Jazz
+              </span>
             </div>
             <div class="p-6">
-              <h3 class="font-bold">Late Night Jazz</h3>
-              <p class="text-[var(--muted)] text-sm">Smooth Sounds • 2024</p>
-              <div class="mt-4 flex justify-between">
-                <span class="text-sm text-[var(--muted)]">67 tracks</span>
-                <span class="text-sm">3hr 30min</span>
+              <h3 class="text-lg font-bold">Late Night Jazz</h3>
+              <p class="text-[var(--muted)] text-xs mt-1">Smooth jazz • 67 tracks • 3 hr 30 min</p>
+
+              <ul class="mt-4 space-y-1.5">
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">1</span>
+                    <a href="https://open.spotify.com/search/Take%20Five%20The%20Dave%20Brubeck%20Quartet" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Take Five</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">The Dave Brubeck Quartet</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">2</span>
+                    <a href="https://open.spotify.com/search/So%20What%20Miles%20Davis" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">So What</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Miles Davis</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">3</span>
+                    <a href="https://open.spotify.com/search/My%20Favorite%20Things%20John%20Coltrane" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">My Favorite Things</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">John Coltrane</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">4</span>
+                    <a href="https://open.spotify.com/search/Feeling%20Good%20Nina%20Simone" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Feeling Good</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Nina Simone</span>
+                  </li>
+              </ul>
+
+              <p class="mt-4 text-[11px] text-[var(--muted)]">
+                Popular playlists: <a href="https://open.spotify.com/search/Jazz%20Vibes%20playlist" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Jazz Vibes</a> · <a href="https://open.spotify.com/search/Coffee%20Table%20Jazz" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Coffee Table Jazz</a>
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href="https://open.spotify.com/search/Jazz%20Vibes%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Spotify
+                </a>
+                <a href="https://music.youtube.com/search?q=Jazz%20Vibes%20playlist%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red-400"></span> YouTube Music
+                </a>
               </div>
             </div>
           </div>
 
-          <!-- Album 5 -->
+          <!-- Indie Discoveries -->
           <div class="album-card animate-fade-up delay-2 grid-animation">
-            <div class="overflow-hidden">
-              <img src="images/album-indie-discoveries.jpg" alt="Indie Discoveries album cover" width="800" height="800" loading="lazy" decoding="async">
+            <div class="relative overflow-hidden">
+              <img src="images/album-indie-discoveries.jpg" alt="Indie Discoveries playlist cover" width="800" height="800" loading="lazy" decoding="async">
+              <span class="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)] backdrop-blur">
+                Indie
+              </span>
             </div>
             <div class="p-6">
-              <h3 class="font-bold">Indie Discoveries</h3>
-              <p class="text-[var(--muted)] text-sm">Fresh Finds • 2024</p>
-              <div class="mt-4 flex justify-between">
-                <span class="text-sm text-[var(--muted)]">45 tracks</span>
-                <span class="text-sm">2hr 15min</span>
+              <h3 class="text-lg font-bold">Indie Discoveries</h3>
+              <p class="text-[var(--muted)] text-xs mt-1">Fresh finds • 45 tracks • 2 hr 15 min</p>
+
+              <ul class="mt-4 space-y-1.5">
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">1</span>
+                    <a href="https://open.spotify.com/search/The%20Less%20I%20Know%20the%20Better%20Tame%20Impala" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">The Less I Know the Better</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Tame Impala</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">2</span>
+                    <a href="https://open.spotify.com/search/Electric%20Feel%20MGMT" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Electric Feel</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">MGMT</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">3</span>
+                    <a href="https://open.spotify.com/search/Do%20I%20Wanna%20Know%3F%20Arctic%20Monkeys" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Do I Wanna Know?</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Arctic Monkeys</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">4</span>
+                    <a href="https://open.spotify.com/search/Skinny%20Love%20Bon%20Iver" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Skinny Love</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Bon Iver</span>
+                  </li>
+              </ul>
+
+              <p class="mt-4 text-[11px] text-[var(--muted)]">
+                Popular playlists: <a href="https://open.spotify.com/search/Fresh%20Finds%20indie%20playlist" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Fresh Finds</a> · <a href="https://open.spotify.com/search/indie%20mix" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Indie Mix</a>
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href="https://open.spotify.com/search/Fresh%20Finds%20indie%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Spotify
+                </a>
+                <a href="https://music.youtube.com/search?q=Fresh%20Finds%20indie%20playlist%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red-400"></span> YouTube Music
+                </a>
               </div>
             </div>
           </div>
 
-          <!-- Album 6 -->
+          <!-- Electronic Beats -->
           <div class="album-card animate-fade-up delay-3 grid-animation">
-            <div class="overflow-hidden">
-              <img src="images/album-electronic-beats.jpg" alt="Electronic Beats album cover" width="800" height="800" loading="lazy" decoding="async">
+            <div class="relative overflow-hidden">
+              <img src="images/album-electronic-beats.jpg" alt="Electronic Beats playlist cover" width="800" height="800" loading="lazy" decoding="async">
+              <span class="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)] backdrop-blur">
+                Electronic
+              </span>
             </div>
             <div class="p-6">
-              <h3 class="font-bold">Electronic Beats</h3>
-              <p class="text-[var(--muted)] text-sm">Synth Waves • 2024</p>
-              <div class="mt-4 flex justify-between">
-                <span class="text-sm text-[var(--muted)]">78 tracks</span>
-                <span class="text-sm">4hr 8min</span>
+              <h3 class="text-lg font-bold">Electronic Beats</h3>
+              <p class="text-[var(--muted)] text-xs mt-1">Synth & club • 78 tracks • 4 hr 8 min</p>
+
+              <ul class="mt-4 space-y-1.5">
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">1</span>
+                    <a href="https://open.spotify.com/search/Strobe%20deadmau5" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Strobe</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">deadmau5</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">2</span>
+                    <a href="https://open.spotify.com/search/One%20More%20Time%20Daft%20Punk" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">One More Time</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Daft Punk</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">3</span>
+                    <a href="https://open.spotify.com/search/Wake%20Me%20Up%20Avicii" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Wake Me Up</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">Avicii</span>
+                  </li>
+                  <li class="flex items-baseline gap-2 min-w-0">
+                    <span class="w-4 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">4</span>
+                    <a href="https://open.spotify.com/search/Titanium%20David%20Guetta%20ft.%20Sia" target="_blank" rel="noopener noreferrer"
+                       class="truncate text-sm hover:text-[var(--accent)] transition-colors">Titanium</a>
+                    <span class="truncate text-[11px] text-[var(--muted)]">David Guetta ft. Sia</span>
+                  </li>
+              </ul>
+
+              <p class="mt-4 text-[11px] text-[var(--muted)]">
+                Popular playlists: <a href="https://open.spotify.com/search/mint%20electronic%20playlist" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">mint</a> · <a href="https://open.spotify.com/search/dance%20party" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">Dance Party</a>
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <a href="https://open.spotify.com/search/mint%20electronic%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Spotify
+                </a>
+                <a href="https://music.youtube.com/search?q=mint%20electronic%20playlist%20playlist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red-400"></span> YouTube Music
+                </a>
               </div>
             </div>
           </div>
 
         </div>
+
+        <p class="mt-10 text-center text-xs text-[var(--muted)]">
+          Song and playlist names open a Spotify or YouTube Music search, so every link keeps working.
+        </p>
       </div>
     </section>
 
@@ -1020,6 +1291,11 @@
       if (!rawUrl) return null;
       try {
         const parsed = new URL(rawUrl);
+        // Never downgrade to http on an https page: browsers block the mixed content
+        // and Socket.IO would silently fail to connect.
+        if (window.location.protocol === 'https:' && parsed.protocol === 'http:') {
+          parsed.protocol = 'https:';
+        }
         if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
           return parsed.origin;
         }
@@ -1075,12 +1351,20 @@
     let currentAdminId = '';
     let currentParticipants = [];
     let isBroadcasting = false;
-    let localStream = null;
+    let localStream = null;           // audio-only mix stream actually sent to listeners
     let localFileObjectUrl = null;
-    let fileAudioContext = null;
-    let fileAudioSourceNode = null;
-    let fileAudioDestination = null;
     let listenerPeerConnection = null;
+
+    // Live capture pipeline (Web Audio graph shared by every source type)
+    let captureAudioContext = null;   // kept alive for the whole page: a media element can only bind once
+    let captureDestination = null;    // MediaStreamAudioDestinationNode -> what listeners receive
+    let captureMonitorGain = null;    // local playback level of captured audio
+    let captureInputs = [];           // disconnectable source/gain nodes
+    let micInputs = [];               // microphone overlay nodes (kept separate so they can be toggled)
+    let fileAudioSourceNode = null;   // long-lived binding for the local file player element
+    let rawCaptureStream = null;      // raw getDisplayMedia/getUserMedia stream
+    let heldVideoTrack = null;        // keep the screen track alive so Chrome keeps sending tab audio
+    let captureMicStream = null;      // optional microphone mixed on top of tab/file audio
     const outgoingPeers = new Map(); // listenerSocketId -> RTCPeerConnection
     const pendingIceCandidates = new Map(); // remoteSocketId -> RTCIceCandidateInit[]
 
@@ -1145,7 +1429,11 @@
     const audioSourceSelect = document.getElementById('audio-source-select');
     const audioFilePicker = document.getElementById('audio-file-picker');
     const audioFileInput = document.getElementById('audio-file-input');
-    const localAudioPlayer = document.getElementById('local-audio-player');
+    let localAudioPlayer = document.getElementById('local-audio-player');
+    const monitorToggle = document.getElementById('monitor-toggle');
+    const mixMicToggle = document.getElementById('mix-mic-toggle');
+    const captureSupportNote = document.getElementById('capture-support-note');
+    const captureOptions = document.getElementById('capture-options');
     const adminAudioControls = document.getElementById('admin-audio-controls');
     const listenerAudioControls = document.getElementById('listener-audio-controls');
     const enableAudioBtn = document.getElementById('enable-audio-btn');
@@ -1153,6 +1441,9 @@
     const audioStreamStatus = document.getElementById('audio-stream-status');
     const remoteAudio = document.getElementById('remote-audio');
     const currentAdminName = document.getElementById('current-admin-name');
+    const transportDot = document.getElementById('transport-dot');
+    const transportLabel = document.getElementById('transport-label');
+    const syncReadout = document.getElementById('sync-readout');
     const adminPromoteSelect = document.getElementById('admin-promote-select');
     const promoteAdminBtn = document.getElementById('promote-admin-btn');
     const adminStatus = document.getElementById('admin-status');
@@ -1197,6 +1488,326 @@
       pendingIceCandidates.delete(peerId);
     }
 
+    let streamRecoveryTimer = null;
+
+    /**
+     * Listeners ask the admin to (re)send a WebRTC offer. This recovers from lost
+     * offers, failed ICE on flaky networks, and connections that go silent.
+     */
+    function requestStreamRecovery(delayMs = 4000, force = false) {
+      if (!socket || isAdmin) return;
+      if (streamRecoveryTimer) clearTimeout(streamRecoveryTimer);
+      streamRecoveryTimer = setTimeout(() => {
+        streamRecoveryTimer = null;
+        if (!socket || isAdmin) return;
+        const state = listenerPeerConnection ? listenerPeerConnection.connectionState : 'none';
+        if (!force && (state === 'connected' || state === 'connecting')) return;
+        if (!force && listenerPeerConnection) return;
+        socket.emit('request-stream');
+      }, delayMs);
+    }
+
+    // ------------------------------------------------------------------
+    // Clock sync & latency measurement
+    //
+    // A listener probes the admin's session clock (NTP style) so both ends can
+    // show a real number instead of "connecting…". The estimate absorbs the
+    // difference between the two pages' performance.now() origins, which is
+    // exactly what the offset is meant to represent.
+    //
+    // Mirrors tools/sync-lab/algorithms.mjs and core/src/clock.rs — keep the
+    // three in step.
+    // ------------------------------------------------------------------
+
+    const DRIFT_WINDOW = 64;
+    const DRIFT_OUTLIER = 1.5;
+    const MAX_DRIFT_PPM = 500;
+    const MAX_RTT_MS = 5000;
+    const MAX_OFFSET_MS = 3600000;
+    const MIN_DRIFT_SPAN_MS = 15000;
+
+    class ClockSync {
+      constructor(window = DRIFT_WINDOW) {
+        this.window = Math.max(2, window);
+        this.samples = [];
+        this.best = null;
+      }
+
+      observe(t1, t2, t3, t4) {
+        if (![t1, t2, t3, t4].every(Number.isFinite)) return null;
+        const rtt = t4 - t1 - (t3 - t2);
+        const offset = (t2 - t1 + (t3 - t4)) / 2;
+        if (rtt < 0 || rtt > MAX_RTT_MS) return null;
+        if (Math.abs(offset) > MAX_OFFSET_MS) return null;
+
+        const sample = { rttMs: rtt, offsetMs: offset, atMs: t4 };
+        if (this.samples.length >= this.window) this.samples.shift();
+        this.samples.push(sample);
+
+        if (this.best === null || rtt <= this.best.rttMs * 1.35) this.best = sample;
+        return sample;
+      }
+
+      rttMs() {
+        return this.best ? this.best.rttMs : null;
+      }
+
+      get driftPpm() {
+        if (!this.best || this.samples.length < 4) return 0;
+        const ceiling = this.best.rttMs * DRIFT_OUTLIER;
+        const usable = this.samples.filter((s) => s.rttMs <= ceiling);
+        if (usable.length < 4) return 0;
+        // A few seconds of probes cannot separate drift from jitter.
+        if (usable[usable.length - 1].atMs - usable[0].atMs < MIN_DRIFT_SPAN_MS) return 0;
+
+        const n = usable.length;
+        let meanT = 0;
+        let meanO = 0;
+        for (const s of usable) { meanT += s.atMs; meanO += s.offsetMs; }
+        meanT /= n;
+        meanO /= n;
+
+        let num = 0;
+        let den = 0;
+        for (const s of usable) {
+          const dt = s.atMs - meanT;
+          num += dt * (s.offsetMs - meanO);
+          den += dt * dt;
+        }
+        if (den < 1) return 0;
+        return Math.max(-MAX_DRIFT_PPM, Math.min(MAX_DRIFT_PPM, (num / den) * 1e6));
+      }
+
+      isReady() {
+        return this.samples.length >= 3 && this.best !== null;
+      }
+    }
+
+    const clockSync = new ClockSync();
+    const pendingProbes = new Map(); // nonce -> t1
+    const peerLatency = new Map();   // listenerSocketId -> measured ms (admin view)
+
+    // The admin's session clock. Both sides use performance.now(); only
+    // differences are ever compared, so the origins do not matter.
+    const clockNow = () => performance.now();
+
+    let probeTimer = null;
+    let probeNonce = 0;
+    let fastProbesLeft = 0;
+    let selfLatencyMs = null;
+    let selfJitterMs = null;
+    let reportTimer = null;
+    let lastRenderAt = 0;
+    let transportMode = null;
+    let transportTimer = null;
+
+    function latencyTone(ms) {
+      if (ms === null || ms === undefined) return 'text-[var(--muted)]';
+      if (ms < 30) return 'text-emerald-400';
+      if (ms < 80) return 'text-amber-300';
+      return 'text-red-400';
+    }
+
+    function setTransport(mode) {
+      const labels = { lan: 'LAN (direct)', p2p: 'P2P (internet)', relay: 'Relayed', sfu: 'Server mix' };
+      const colors = { lan: 'bg-emerald-400', p2p: 'bg-[var(--accent)]', relay: 'bg-amber-300', sfu: 'bg-[var(--accent)]' };
+      if (transportLabel) transportLabel.textContent = labels[mode] || 'Direct';
+      if (transportDot) {
+        transportDot.className = `h-2 w-2 rounded-full ${colors[mode] || 'bg-[var(--muted)]'}`;
+      }
+    }
+
+    function resetTransportChip() {
+      if (transportLabel) transportLabel.textContent = 'Not connected';
+      if (transportDot) transportDot.className = 'h-2 w-2 rounded-full bg-[var(--muted)]';
+      transportMode = null;
+    }
+
+    /**
+     * Work out whether the audio is going over the LAN, directly over the
+     * internet, or through a relay, by inspecting the selected ICE pair of
+     * every outgoing peer. The worst path in the room wins: one relayed
+     * listener means the session is relayed.
+     */
+    async function detectAndPublishTransport() {
+      if (!socket || !isAdmin || !currentRoomCode) return;
+      if (outgoingPeers.size === 0) return;
+
+      const rank = { host: 0, srflx: 1, prflx: 1, relay: 2 };
+      let worstRank = -1;
+
+      for (const pc of outgoingPeers.values()) {
+        if (!pc || (pc.connectionState !== 'connected' && pc.connectionState !== 'completed')) continue;
+        try {
+          const report = await pc.getStats();
+          const byId = new Map();
+          report.forEach((stat) => byId.set(stat.id, stat));
+          report.forEach((stat) => {
+            if (stat.type !== 'candidate-pair' || stat.state !== 'succeeded') return;
+            if (!stat.selected && !stat.nominated) return;
+            const local = byId.get(stat.localCandidateId);
+            const remote = byId.get(stat.remoteCandidateId);
+            const type = (local && local.candidateType) || (remote && remote.candidateType) || 'host';
+            const value = rank[type] === undefined ? 0 : rank[type];
+            if (value > worstRank) worstRank = value;
+          });
+        } catch {
+          // getStats can throw on a closing peer; ignore and keep the last value
+        }
+      }
+
+      if (worstRank < 0) return;
+      const mode = worstRank >= 2 ? 'relay' : worstRank === 1 ? 'p2p' : 'lan';
+      if (mode !== transportMode) {
+        transportMode = mode;
+        socket.emit('transport-select', { mode });
+        setTransport(mode);
+      }
+    }
+
+    function ensureTransportMonitor() {
+      if (transportTimer) return;
+      transportTimer = setInterval(() => {
+        if (!socket || !currentRoomCode) return;
+        detectAndPublishTransport();
+      }, 5000);
+    }
+
+    function updateSyncReadout() {
+      if (!syncReadout) return;
+      const rtt = clockSync.rttMs();
+      if (rtt === null) {
+        syncReadout.textContent = isAdmin ? 'Sync: hosting' : 'Sync: measuring…';
+        syncReadout.className = 'text-[11px] text-[var(--muted)]';
+        return;
+      }
+      const parts = [`rtt ${rtt.toFixed(0)} ms`];
+      if (selfJitterMs !== null) parts.push(`jitter ${selfJitterMs.toFixed(0)} ms`);
+      if (selfLatencyMs !== null) parts.push(`latency ~${selfLatencyMs.toFixed(0)} ms`);
+      const drift = clockSync.driftPpm;
+      if (Math.abs(drift) >= 5) parts.push(`drift ${drift.toFixed(0)} ppm`);
+      syncReadout.textContent = `Sync: ${parts.join(' · ')}`;
+      syncReadout.className = `text-[11px] ${latencyTone(selfLatencyMs)}`;
+    }
+
+    function renderParticipantsSoon() {
+      const now = Date.now();
+      if (now - lastRenderAt < 500) return;   // badge updates are cheap but not free
+      lastRenderAt = now;
+      updateParticipantsList(currentParticipants);
+    }
+
+    function stopClockSync() {
+      if (probeTimer) { clearTimeout(probeTimer); probeTimer = null; }
+      if (reportTimer) { clearInterval(reportTimer); reportTimer = null; }
+      pendingProbes.clear();
+    }
+
+    function sendClockProbe() {
+      if (!socket || isAdmin || !currentRoomCode) return;
+      // Drop probes that never came back so the map cannot grow forever.
+      const cutoff = clockNow() - 10000;
+      for (const [nonce, sentAt] of pendingProbes) {
+        if (sentAt < cutoff) pendingProbes.delete(nonce);
+      }
+      probeNonce += 1;
+      const t1 = clockNow();
+      pendingProbes.set(probeNonce, t1);
+      socket.emit('clock-sync', { nonce: probeNonce, t1 });
+    }
+
+    function scheduleProbe(delay) {
+      if (probeTimer) clearTimeout(probeTimer);
+      probeTimer = setTimeout(() => {
+        probeTimer = null;
+        if (!socket || isAdmin || !currentRoomCode) return;
+        sendClockProbe();
+        if (fastProbesLeft > 0) {
+          fastProbesLeft -= 1;
+          scheduleProbe(400);      // burst to converge within ~3 s of joining
+        } else {
+          scheduleProbe(2000);     // then keep tracking drift
+        }
+      }, delay);
+    }
+
+    async function readReceiverStats() {
+      const pc = listenerPeerConnection;
+      if (!pc || pc.connectionState !== 'connected') return null;
+      try {
+        const report = await pc.getStats();
+        const byId = new Map();
+        let rttMs = null;
+        let jitterBufferMs = null;
+        let pairType = null;
+
+        report.forEach((stat) => byId.set(stat.id, stat));
+        report.forEach((stat) => {
+          if (stat.type === 'inbound-rtp' && stat.kind === 'audio') {
+            const emitted = stat.jitterBufferEmittedCount;
+            if (typeof stat.jitterBufferDelay === 'number' && typeof emitted === 'number' && emitted > 0) {
+              jitterBufferMs = (stat.jitterBufferDelay / emitted) * 1000;
+            }
+          }
+          if (stat.type === 'candidate-pair' && stat.state === 'succeeded' && (stat.selected || stat.nominated)) {
+            if (typeof stat.currentRoundTripTime === 'number') rttMs = stat.currentRoundTripTime * 1000;
+            const local = byId.get(stat.localCandidateId);
+            if (local && typeof local.candidateType === 'string') pairType = local.candidateType;
+          }
+        });
+
+        if (rttMs === null) rttMs = clockSync.rttMs();
+        return { rttMs, jitterBufferMs, pairType };
+      } catch {
+        return null;
+      }
+    }
+
+    async function reportSyncHealth() {
+      if (!socket || isAdmin || !clockSync.isReady()) return;
+
+      const stats = await readReceiverStats();
+      const rtt = stats && stats.rttMs !== null ? stats.rttMs : clockSync.rttMs();
+      if (rtt === null) return;
+
+      selfJitterMs = stats && stats.jitterBufferMs !== null ? stats.jitterBufferMs : selfJitterMs;
+      // One-way delay plus the browser's own jitter buffer is what a listener
+      // actually hears added on top of the host's timeline.
+      selfLatencyMs = (rtt / 2) + (selfJitterMs || 0);
+
+      socket.emit('sync-report', {
+        measuredMs: Math.max(0, Math.min(60000, selfLatencyMs)),
+        bufferMs: Math.max(0, Math.min(5000, selfJitterMs || 0)),
+        driftPpm: clockSync.driftPpm
+      });
+
+      updateSyncReadout();
+      renderParticipantsSoon();
+    }
+
+    // Only a listener probes; the admin answers. Called from updateAdminControls,
+    // which already runs on every role transition (join, transfer, leave).
+    function syncClockLoopWithRole() {
+      if (!socket || !currentRoomCode || isAdmin) {
+        stopClockSync();
+        if (isAdmin) {
+          clockSync.samples.length = 0;
+          clockSync.best = null;
+          selfLatencyMs = null;
+          selfJitterMs = null;
+        }
+        updateSyncReadout();
+        return;
+      }
+      if (!probeTimer) {
+        fastProbesLeft = 8;
+        scheduleProbe(0);
+      }
+      if (!reportTimer) {
+        reportTimer = setInterval(reportSyncHealth, 2000);
+      }
+    }
+
     function closeListenerPeer() {
       if (listenerPeerConnection) {
         listenerPeerConnection.ontrack = null;
@@ -1213,6 +1824,23 @@
       }
     }
 
+    // Ask the encoder for a music-grade bitrate (default WebRTC audio is tuned for speech).
+    async function tuneAudioSenders(pc) {
+      if (!pc || typeof pc.getSenders !== 'function') return;
+      for (const sender of pc.getSenders()) {
+        if (!sender || !sender.track || sender.track.kind !== 'audio') continue;
+        try {
+          const params = sender.getParameters();
+          if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+          params.encodings[0].maxBitrate = 192000;
+          params.encodings[0].networkPriority = 'high';
+          await sender.setParameters(params);
+        } catch {
+          // Older browsers reject setParameters — the stream still works at the default bitrate.
+        }
+      }
+    }
+
     async function sendOfferToListener(listenerId) {
       if (!socket || !isAdmin || !localStream || !listenerId || listenerId === socket.id) return;
       closeOutgoingPeer(listenerId);
@@ -1223,6 +1851,7 @@
       localStream.getAudioTracks().forEach((track) => {
         pc.addTrack(track, localStream);
       });
+      tuneAudioSenders(pc);
 
       pc.onicecandidate = (event) => {
         if (event.candidate && socket) {
@@ -1234,6 +1863,9 @@
       };
 
       pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected' || pc.connectionState === 'completed') {
+          detectAndPublishTransport();
+        }
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
           closeOutgoingPeer(listenerId);
         }
@@ -1252,9 +1884,222 @@
       }
     }
 
+    // ---------------------------------------------------------------------
+    // Live capture engine
+    // A single Web Audio graph feeds every listener, so tab audio, a local
+    // file and an optional microphone can be mixed into one stable track.
+    // ---------------------------------------------------------------------
+
+    const AUDIO_CONSTRAINTS = {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: 2,
+      sampleRate: 48000
+    };
+
+    const MIC_CONSTRAINTS = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      channelCount: 1,
+      sampleRate: 48000
+    };
+
+    function isSecureAudioOrigin() {
+      return Boolean(window.isSecureContext) || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    }
+
+    function getBrowserFamily() {
+      const ua = navigator.userAgent || '';
+      if (/Firefox\//.test(ua)) return 'Firefox';
+      if (/Edg\//.test(ua)) return 'Edge';
+      if (/OPR\//.test(ua)) return 'Opera';
+      if (/Chrome\//.test(ua)) return 'Chrome';
+      if (/Safari\//.test(ua)) return 'Safari';
+      return 'Unknown';
+    }
+
+    function getCaptureSupport() {
+      const media = navigator.mediaDevices;
+      const browser = getBrowserFamily();
+      const secure = isSecureAudioOrigin();
+      return {
+        browser,
+        secure,
+        mic: Boolean(media && typeof media.getUserMedia === 'function'),
+        // Safari exposes getDisplayMedia but silently never returns an audio track.
+        displayAudio: Boolean(media && typeof media.getDisplayMedia === 'function') && browser !== 'Safari'
+      };
+    }
+
+    function ensureCaptureGraph() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) {
+        throw new Error('This browser has no Web Audio support, so captured audio cannot be mixed.');
+      }
+      if (!captureAudioContext) {
+        captureAudioContext = new AudioCtx({ sampleRate: 48000 });
+        captureDestination = captureAudioContext.createMediaStreamDestination();
+        captureMonitorGain = captureAudioContext.createGain();
+        captureMonitorGain.gain.value = monitorToggle && monitorToggle.checked === false ? 0 : 1;
+        captureMonitorGain.connect(captureAudioContext.destination);
+      }
+      return captureAudioContext;
+    }
+
+    async function resumeCaptureGraph() {
+      const ctx = ensureCaptureGraph();
+      if (ctx.state === 'suspended') {
+        // Chrome and Safari keep contexts suspended until a user gesture resumes them.
+        try { await ctx.resume(); } catch { /* handled by the caller via stream silence */ }
+      }
+      return ctx;
+    }
+
+    function attachInput(stream, options = {}) {
+      const { monitor = true, bucket = captureInputs } = options;
+      const ctx = ensureCaptureGraph();
+      if (!stream) return null;
+      const source = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      gain.gain.value = 1;
+      source.connect(gain);
+      gain.connect(captureDestination);
+      if (monitor) source.connect(captureMonitorGain);
+      bucket.push(source, gain);
+      return source;
+    }
+
+    function detachInputs(bucket) {
+      for (const node of bucket) {
+        try { node.disconnect(); } catch { /* already detached */ }
+      }
+      bucket.length = 0;
+    }
+
+    function stopStreamQuietly(stream) {
+      if (!stream) return;
+      stream.getTracks().forEach((track) => {
+        try { track.stop(); } catch { /* already stopped */ }
+      });
+    }
+
+    // Stops capture sources but keeps the AudioContext alive: a media element can
+    // only ever be bound to one AudioContext, so the graph is created once per page.
+    function teardownCapture() {
+      detachInputs(captureInputs);
+      detachInputs(micInputs);
+
+      stopStreamQuietly(rawCaptureStream);
+      rawCaptureStream = null;
+      heldVideoTrack = null;
+
+      stopStreamQuietly(captureMicStream);
+      captureMicStream = null;
+
+      if (localAudioPlayer) {
+        try { localAudioPlayer.pause(); } catch { /* no-op */ }
+      }
+    }
+
+    function setMonitorLevel(enabled) {
+      if (!captureMonitorGain || !captureAudioContext) return;
+      const level = enabled ? 1 : 0;
+      try {
+        captureMonitorGain.gain.setTargetAtTime(level, captureAudioContext.currentTime, 0.01);
+      } catch {
+        captureMonitorGain.gain.value = level;
+      }
+    }
+
+    async function ensureMicOverlay() {
+      if (captureMicStream) return captureMicStream;
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw new Error('Microphone capture is not supported in this browser.');
+      }
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });
+      captureMicStream = mic;
+      // Never monitor the microphone — that would create feedback on the admin device.
+      attachInput(mic, { monitor: false, bucket: micInputs });
+      mic.getAudioTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (mixMicToggle) mixMicToggle.checked = false;
+        });
+      });
+      return mic;
+    }
+
+    function detachMicOverlay() {
+      detachInputs(micInputs);
+      stopStreamQuietly(captureMicStream);
+      captureMicStream = null;
+    }
+
+    async function syncMicMix() {
+      if (!isBroadcasting) return;
+      const source = audioSourceSelect ? audioSourceSelect.value : 'display';
+      const wantsMic = Boolean(mixMicToggle && mixMicToggle.checked) && source !== 'mic';
+      try {
+        if (wantsMic) {
+          await ensureMicOverlay();
+        } else {
+          detachMicOverlay();
+        }
+      } catch (err) {
+        if (mixMicToggle) mixMicToggle.checked = false;
+        setStreamStatus(err && err.name === 'NotAllowedError'
+          ? 'Microphone permission was denied — audio is still being shared without it.'
+          : 'Could not add the microphone to the mix.', 'warn');
+      }
+    }
+
+    function updateCaptureSupportNote() {
+      if (!captureSupportNote) return;
+      const source = audioSourceSelect ? audioSourceSelect.value : 'display';
+      const caps = getCaptureSupport();
+      let text = '';
+      let tone = 'text-[var(--muted)]';
+
+      if (!caps.secure) {
+        text = 'This page is not a secure origin. Browsers block tab, screen and microphone capture unless the page is served over https:// (or localhost). Audio File sharing still works.';
+        tone = 'text-red-400';
+      } else if (source === 'display') {
+        if (caps.browser === 'Safari') {
+          text = 'Safari can only share the picture, never the sound. Use Audio File or Microphone here.';
+          tone = 'text-amber-300';
+        } else if (caps.browser === 'Firefox') {
+          text = 'Firefox cannot capture tab audio. Choose "Entire Screen" on Windows and tick "Share audio", or use Audio File.';
+          tone = 'text-amber-300';
+        } else if (!caps.displayAudio) {
+          text = 'This browser cannot capture tab or screen audio. Switch to Audio File or Microphone.';
+          tone = 'text-amber-300';
+        } else {
+          text = 'In the share dialog pick a Chrome Tab and tick "Also share tab audio" — or Entire Screen with "Share system audio". Native apps can only be captured through whole-screen sharing on Windows, ChromeOS and Linux.';
+        }
+      } else if (source === 'file') {
+        text = 'No permission prompt: the file is streamed straight to the room at full quality, in every browser. Mute yourself with the checkbox above — muting the player itself also mutes the room.';
+      } else if (!caps.mic) {
+        text = 'Microphone capture is unavailable in this browser.';
+        tone = 'text-amber-300';
+      } else {
+        text = 'Your microphone is streamed to every device in the room. Headphones are recommended to avoid echo.';
+      }
+
+      captureSupportNote.textContent = text;
+      captureSupportNote.className = `text-[11px] leading-relaxed ${tone}`;
+    }
+
     async function acquireAudioStream() {
       const source = audioSourceSelect ? audioSourceSelect.value : 'display';
 
+      if (!isSecureAudioOrigin() && source !== 'file') {
+        throw new Error('Audio capture needs a secure connection. Open Husstify over https:// (or localhost on this device), or use the Audio File source.');
+      }
+
+      await resumeCaptureGraph();
+
+      // Local file: bound once to the shared graph, so the mix stays reusable.
       if (source === 'file') {
         const file = audioFileInput && audioFileInput.files ? audioFileInput.files[0] : null;
         if (!file || !localAudioPlayer) {
@@ -1267,66 +2112,109 @@
         localFileObjectUrl = URL.createObjectURL(file);
         localAudioPlayer.src = localFileObjectUrl;
         localAudioPlayer.classList.remove('hidden');
+
+        if (!fileAudioSourceNode) {
+          fileAudioSourceNode = captureAudioContext.createMediaElementSource(localAudioPlayer);
+          fileAudioSourceNode.connect(captureDestination);
+          fileAudioSourceNode.connect(captureMonitorGain);
+        }
+
+        // Keep the element's playback alive even when monitoring is muted.
+        localAudioPlayer.volume = 1;
         await localAudioPlayer.play();
 
-        if (typeof localAudioPlayer.captureStream === 'function') {
-          return localAudioPlayer.captureStream();
-        }
-        if (typeof localAudioPlayer.mozCaptureStream === 'function') {
-          return localAudioPlayer.mozCaptureStream();
-        }
-
-        // Web Audio fallback for browsers without HTMLMediaElement.captureStream()
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) {
-          throw new Error('Your browser does not support streaming audio files.');
-        }
-        if (!fileAudioContext) {
-          fileAudioContext = new AudioCtx();
-          fileAudioSourceNode = fileAudioContext.createMediaElementSource(localAudioPlayer);
-          fileAudioDestination = fileAudioContext.createMediaStreamDestination();
-          fileAudioSourceNode.connect(fileAudioDestination);
-          fileAudioSourceNode.connect(fileAudioContext.destination);
-        }
-        if (fileAudioContext.state === 'suspended') {
-          await fileAudioContext.resume();
-        }
-        return fileAudioDestination.stream;
+        if (mixMicToggle && mixMicToggle.checked) await ensureMicOverlay();
+        return captureDestination.stream;
       }
 
+      // Microphone only
       if (source === 'mic') {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
           throw new Error('Microphone capture is not supported in this browser.');
         }
-        return navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: false
+        if (mixMicToggle) mixMicToggle.checked = false;
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });
+        rawCaptureStream = mic;
+        attachInput(mic, { monitor: false });
+        return captureDestination.stream;
+      }
+
+      // Tab / system audio
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+        throw new Error('This browser cannot capture tab or system audio. Switch Audio Source to "Audio File" or "Microphone".');
+      }
+      if (getBrowserFamily() === 'Safari') {
+        throw new Error('Safari cannot capture tab or system audio — only the picture. Use "Audio File" or "Microphone".');
+      }
+
+      let capture = null;
+      try {
+        capture = await navigator.mediaDevices.getDisplayMedia({
+          video: { displaySurface: 'browser', frameRate: { ideal: 5, max: 15 } },
+          audio: AUDIO_CONSTRAINTS,
+          systemAudio: 'include',
+          selfBrowserSurface: 'exclude',
+          surfaceSwitching: 'include',
+          monitorTypeSurfaces: 'include',
+          preferCurrentTab: false
+        });
+      } catch (err) {
+        // Browsers that reject the newer hint keys still accept the basic form.
+        const retryable = err && ['TypeError', 'NotSupportedError', 'OverconstrainedError'].includes(err.name);
+        if (!retryable) throw err;
+        capture = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
         });
       }
 
-      // Default: Tab / Device System Audio via getDisplayMedia
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        throw new Error('Device/tab audio sharing is not supported on this browser. Switch Audio Source to "Audio File" or "Microphone".');
-      }
+      rawCaptureStream = capture;
 
-      const displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
-
-      // Discard video track; Husstify streams audio only
-      displayStream.getVideoTracks().forEach((track) => {
-        track.stop();
-        displayStream.removeTrack(track);
-      });
-
-      const audioTracks = displayStream.getAudioTracks();
+      const audioTracks = capture.getAudioTracks();
       if (audioTracks.length === 0) {
-        displayStream.getTracks().forEach((track) => track.stop());
-        throw new Error('No audio track was shared. In the share popup, make sure to check "Share tab audio" or "Share system audio".');
+        stopStreamQuietly(capture);
+        rawCaptureStream = null;
+        throw new Error(
+          'The share had no sound: no audio track was included. Re-open the share dialog, choose a Chrome Tab, and tick "Also share tab audio" (or Entire Screen + "Share system audio"). macOS Chrome cannot share system audio, so use a tab or the Audio File source there.'
+        );
       }
 
-      return displayStream;
+      // Keep the video track alive but never send it: Chrome stops delivering tab
+      // audio when the captured surface is torn down. This is the usual cause of
+      // "it connects but everybody hears silence".
+      const [videoTrack] = capture.getVideoTracks();
+      if (videoTrack) {
+        heldVideoTrack = videoTrack;
+        videoTrack.addEventListener('ended', () => {
+          if (isBroadcasting) {
+            stopBroadcasting(true);
+            setStreamStatus('Screen/tab sharing ended — audio sharing stopped.', 'warn');
+          }
+        });
+      }
+
+      const audioOnly = new MediaStream(audioTracks);
+      attachInput(audioOnly, { monitor: true });
+
+      audioTracks.forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (isBroadcasting) {
+            stopBroadcasting(true);
+            setStreamStatus('The shared tab stopped playing — audio sharing ended.', 'warn');
+          }
+        });
+      });
+
+      if (mixMicToggle && mixMicToggle.checked) await ensureMicOverlay();
+      return captureDestination.stream;
+    }
+
+
+    function describeSourceLabel() {
+      const source = audioSourceSelect ? audioSourceSelect.value : 'display';
+      if (source === 'file') return 'audio file';
+      if (source === 'mic') return 'microphone';
+      return 'tab/system audio';
     }
 
     async function startBroadcasting() {
@@ -1335,70 +2223,66 @@
       try {
         setStreamStatus('Requesting audio access...', 'warn');
         const stream = await acquireAudioStream();
-        const audioTracks = stream.getAudioTracks();
-        if (audioTracks.length === 0) {
-          stream.getTracks().forEach((t) => t.stop());
+        const audioTracks = stream ? stream.getAudioTracks() : [];
+        if (!stream || audioTracks.length === 0) {
           throw new Error('No audio track available to share.');
         }
 
         localStream = stream;
         isBroadcasting = true;
 
-        // If user stops sharing from browser UI bar, stop broadcasting cleanly
-        audioTracks.forEach((track) => {
-          track.addEventListener('ended', () => {
-            if (isBroadcasting && audioSourceSelect?.value !== 'file') {
-              stopBroadcasting(true);
-            }
-          });
-        });
-
+        // Tell the room first; listeners then wait for our WebRTC offer.
         socket.emit('play-audio', { roomCode: currentRoomCode });
 
-        // Send WebRTC offers to all currently connected listeners
         for (const participant of currentParticipants) {
           if (participant && participant.id && participant.id !== socket.id) {
             sendOfferToListener(participant.id);
           }
         }
 
-        const label = audioSourceSelect?.value === 'file'
-          ? 'audio file'
-          : audioSourceSelect?.value === 'mic'
-            ? 'microphone'
-            : 'device/tab audio';
-        setStreamStatus(`Live — sharing ${label} with room.`, 'live');
+        const mixNote = mixMicToggle && mixMicToggle.checked ? ' + microphone' : '';
+        setStreamStatus(`Live — sharing ${describeSourceLabel()}${mixNote} with room.`, 'live');
         updateAdminControls(isAdmin);
       } catch (err) {
         stopBroadcasting(false);
         const msg = err && err.message ? err.message : 'Could not start audio sharing.';
         setStreamStatus(msg, 'error');
-        if (err && err.name !== 'NotAllowedError') {
+        // Permission denials are already explained inline; anything else deserves a dialog.
+        if (err && !['NotAllowedError', 'AbortError', 'PermissionDeniedError'].includes(err.name)) {
           alert(msg);
         }
       }
     }
 
     function stopBroadcasting(emitStop = true) {
+      const wasBroadcasting = isBroadcasting;
+      // Flip the flag first: tearing down capture fires track "ended" events whose
+      // handlers must not re-enter this function.
+      isBroadcasting = false;
+
       for (const peerId of [...outgoingPeers.keys()]) {
         closeOutgoingPeer(peerId);
       }
+
+      const mixTrack = captureDestination ? captureDestination.stream.getAudioTracks()[0] : null;
       if (localStream) {
         localStream.getTracks().forEach((track) => {
-          try { track.stop(); } catch {}
+          // Never stop the reusable mix track — it would permanently kill the graph.
+          if (mixTrack && track.id === mixTrack.id) return;
+          try { track.stop(); } catch { /* already stopped */ }
         });
         localStream = null;
       }
-      if (localAudioPlayer) {
-        localAudioPlayer.pause();
-        if (audioSourceSelect?.value !== 'file') {
-          localAudioPlayer.classList.add('hidden');
-        }
+
+      teardownCapture();
+
+      if (audioSourceSelect && audioSourceSelect.value !== 'file' && localAudioPlayer) {
+        localAudioPlayer.classList.add('hidden');
       }
-      if (isBroadcasting && emitStop && socket && currentRoomCode && isAdmin) {
+
+      if (wasBroadcasting && emitStop && socket && currentRoomCode && isAdmin) {
         socket.emit('stop-audio', { roomCode: currentRoomCode });
       }
-      isBroadcasting = false;
       if (isAdmin) {
         setStreamStatus('Idle — select an audio source and click Share Audio.', 'muted');
       }
@@ -1422,8 +2306,85 @@
         const isFile = audioSourceSelect.value === 'file';
         if (audioFilePicker) audioFilePicker.classList.toggle('hidden', !isFile);
         if (localAudioPlayer && !isFile) localAudioPlayer.classList.add('hidden');
+
+        // Switching source mid-broadcast would need a new permission prompt, so stop first.
+        if (isBroadcasting) {
+          stopBroadcasting(true);
+        }
+        const isMic = audioSourceSelect.value === 'mic';
+        if (mixMicToggle) {
+          mixMicToggle.disabled = isMic;
+          if (isMic) mixMicToggle.checked = false;
+        }
+        if (captureOptions) captureOptions.classList.toggle('hidden', isMic);
+        updateCaptureSupportNote();
+      });
+
+      // Sync the dependent controls with the default source
+      if (mixMicToggle) mixMicToggle.disabled = audioSourceSelect.value === 'mic';
+      if (captureOptions) captureOptions.classList.toggle('hidden', audioSourceSelect.value === 'mic');
+    }
+
+    if (audioFileInput) {
+      audioFileInput.addEventListener('change', () => {
+        const file = audioFileInput.files && audioFileInput.files[0];
+        if (!file) return;
+        if (isBroadcasting) stopBroadcasting(true);
+        if (localAudioPlayer) localAudioPlayer.classList.remove('hidden');
+        setStreamStatus(`Selected "${file.name}" — click Share Audio to stream it to the room.`, 'muted');
       });
     }
+
+    if (monitorToggle) {
+      monitorToggle.addEventListener('change', () => {
+        setMonitorLevel(monitorToggle.checked);
+      });
+    }
+
+    if (mixMicToggle) {
+      mixMicToggle.addEventListener('change', () => {
+        syncMicMix();
+      });
+    }
+
+    // Release the screen/tab capture when the tab is closed or navigated away.
+    window.addEventListener('pagehide', () => {
+      teardownCapture();
+    });
+
+    // Live reload while self-hosting: poll the server for the current index.html
+    // version and refresh the landing page when it changes. Skipped entirely on a
+    // static host (the endpoint 404s and polling stops after three misses), and
+    // never fires while you are inside a room.
+    let appVersion = null;
+    let versionMisses = 0;
+    let versionTimer = null;
+
+    async function pollAppVersion() {
+      try {
+        const response = await fetch('/api/app-version', { cache: 'no-store' });
+        if (!response.ok) throw new Error('unsupported');
+        const data = await response.json();
+        versionMisses = 0;
+        if (!data || typeof data.version !== 'string') return;
+        if (appVersion === null) {
+          appVersion = data.version;
+          return;
+        }
+        if (data.version !== appVersion) {
+          appVersion = data.version;
+          if (!currentRoomCode) location.reload();
+        }
+      } catch {
+        versionMisses += 1;
+        if (versionMisses >= 3 && versionTimer) {
+          clearInterval(versionTimer);
+          versionTimer = null;
+        }
+      }
+    }
+
+    versionTimer = setInterval(pollAppVersion, 2500);
 
     if (enableAudioBtn && remoteAudio) {
       enableAudioBtn.addEventListener('click', async () => {
@@ -1451,6 +2412,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       if (connectSection) connectSection.classList.remove('hidden');
       if (roomSection) roomSection.classList.add('hidden');
+      updateCaptureSupportNote();
     });
 
     // Join room
@@ -1489,6 +2451,19 @@
         currentAdminId = '';
         currentParticipants = [];
         isAdmin = false;
+
+        // Drop everything timing-related for this room
+        stopClockSync();
+        peerLatency.clear();
+        clockSync.samples.length = 0;
+        clockSync.best = null;
+        selfLatencyMs = null;
+        selfJitterMs = null;
+        resetTransportChip();
+        if (syncReadout) {
+          syncReadout.textContent = 'Sync: —';
+          syncReadout.className = 'text-[11px] text-[var(--muted)]';
+        }
         setStreamStatus('Idle — select an audio source and click Share Audio.', 'muted');
         if (roomSection) roomSection.classList.add('hidden');
         if (connectSection) connectSection.classList.remove('hidden');
@@ -1594,7 +2569,9 @@
           if (pc.connectionState === 'connected') {
             tryPlayRemoteAudio();
           } else if (pc.connectionState === 'failed') {
-            setStreamStatus('Audio connection failed — ask admin to restart sharing.', 'error');
+            setStreamStatus('Audio connection dropped — reconnecting...', 'warn');
+            closeListenerPeer();
+            requestStreamRecovery(1200, true);
           }
         };
 
@@ -1660,8 +2637,14 @@
       // Update admin info
       updateAdminInfo(roomData.adminId, currentParticipants);
 
+      // A joiner inherits the transport the room already settled on
+      if (roomData && typeof roomData.transport === 'string') {
+        setTransport(roomData.transport);
+      }
+
       // Enable/disable controls
       updateAdminControls(isAdmin);
+      updateCaptureSupportNote();
 
       // Show room, hide connect
       if (connectSection) connectSection.classList.add('hidden');
@@ -1682,7 +2665,9 @@
       }
 
       participants.forEach((participant) => {
-        const dotClass = participant && participant.isAdmin ? 'status-dot admin' : 'status-dot user';
+        const isHost = Boolean(participant && participant.isAdmin);
+        const isSelf = Boolean(socket && participant && participant.id === socket.id);
+        const dotClass = isHost ? 'status-dot admin' : 'status-dot user';
 
         const div = document.createElement('div');
         div.className = 'flex items-center gap-3';
@@ -1690,11 +2675,36 @@
         const nameSpan = document.createElement('span');
         nameSpan.className = 'font-medium text-sm';
         nameSpan.textContent = participant && typeof participant.name === 'string' ? participant.name : 'User';
+        if (isSelf) nameSpan.textContent += ' (you)';
+
+        // The host has no inbound stream, so it shows a role instead of a number.
+        // Listeners know their own latency; the host knows everyone's.
+        let latency = null;
+        if (!isHost) {
+          if (isSelf) {
+            latency = selfLatencyMs;
+          } else if (participant && typeof participant.id === 'string' && peerLatency.has(participant.id)) {
+            latency = peerLatency.get(participant.id);
+          }
+        }
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'ml-auto text-[11px] tabular-nums whitespace-nowrap';
+        if (isHost) {
+          badgeSpan.textContent = 'host';
+          badgeSpan.classList.add('text-[var(--accent)]');
+        } else if (latency !== null && Number.isFinite(latency)) {
+          badgeSpan.textContent = `${latency.toFixed(0)} ms`;
+          badgeSpan.classList.add(...latencyTone(latency).split(' '));
+        } else {
+          badgeSpan.textContent = '—';
+          badgeSpan.classList.add('text-[var(--muted)]');
+        }
 
         const dotSpan = document.createElement('span');
         dotSpan.className = `${dotClass} mr-3 w-4 h-4`;
 
-        div.append(nameSpan, dotSpan);
+        div.append(nameSpan, badgeSpan, dotSpan);
         participantsList.appendChild(div);
       });
     }
@@ -1757,6 +2767,9 @@
       if (!adminFlag && !listenerPeerConnection && audioStreamStatus && audioStreamStatus.textContent.startsWith('Idle')) {
         setStreamStatus('Waiting for admin to share audio...', 'muted');
       }
+      // Role transitions (join, transfer, disconnect) start/stop clock probing.
+      syncClockLoopWithRole();
+      if (!adminFlag) renderParticipantsSoon();
     }
 
     // Send chat message
@@ -1833,11 +2846,80 @@
         }
         if (!isAdmin) {
           setStreamStatus(`${name} started sharing audio — connecting...`, 'warn');
+          // Retry if the admin's offer never arrives (lost packet, sleeping device).
+          requestStreamRecovery(4000);
         }
       });
 
+      // Admin side: a listener asked for the stream again
+      socket.on('stream-request', (data) => {
+        if (!data || typeof data.fromId !== 'string') return;
+        if (!isAdmin || !isBroadcasting || !localStream) return;
+        sendOfferToListener(data.fromId);
+      });
+
+      // Admin answers a listener's clock probe. t2/t3 come from this page's
+      // monotonic clock, which is the whole point of the exchange.
+      socket.on('clock-sync', (data) => {
+        if (!data || !isAdmin) return;
+        if (typeof data.fromId !== 'string' || !Number.isFinite(data.nonce) || !Number.isFinite(data.t1)) return;
+        const t2 = clockNow();
+        socket.emit('clock-sync-reply', {
+          targetId: data.fromId,
+          nonce: data.nonce,
+          t1: data.t1,
+          t2,
+          t3: clockNow()
+        });
+      });
+
+      // Listener receives the probe reply and refines its estimate.
+      socket.on('clock-sync-reply', (data) => {
+        if (!data || isAdmin) return;
+        const t1 = pendingProbes.get(data.nonce);
+        if (t1 === undefined) return;          // unknown or expired probe
+        pendingProbes.delete(data.nonce);
+        if (!Number.isFinite(data.t2) || !Number.isFinite(data.t3)) return;
+
+        const sample = clockSync.observe(t1, data.t2, data.t3, clockNow());
+        if (!sample) return;
+
+        updateSyncReadout();
+        // First usable estimate: publish it immediately instead of waiting 2 s.
+        if (clockSync.isReady() && selfLatencyMs === null) reportSyncHealth();
+      });
+
+      // Admin stores what each listener measures, for the device list badges.
+      socket.on('sync-report', (data) => {
+        if (!data || !isAdmin || typeof data.fromId !== 'string') return;
+        if (!Number.isFinite(data.measuredMs)) return;
+        peerLatency.set(data.fromId, data.measuredMs);
+        renderParticipantsSoon();
+      });
+
+      socket.on('transport-select', (data) => {
+        if (!data || typeof data.mode !== 'string') return;
+        setTransport(data.mode);
+      });
+
+      socket.on('disconnect', () => {
+        stopClockSync();
+        resetTransportChip();
+      });
+
+      // Watch the selected ICE pair so the transport chip reflects reality.
+      ensureTransportMonitor();
+
       socket.on('audio-playback-stopped', () => {
+        if (isBroadcasting) {
+          // Admin stopped from another device or admin role moved away
+          stopBroadcasting(false);
+        }
         if (!isAdmin) {
+          if (streamRecoveryTimer) {
+            clearTimeout(streamRecoveryTimer);
+            streamRecoveryTimer = null;
+          }
           closeListenerPeer();
           setStreamStatus('Waiting for admin to share audio...', 'muted');
           if (enableAudioBtn) enableAudioBtn.textContent = 'Enable Audio';

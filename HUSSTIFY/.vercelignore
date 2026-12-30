@@ -11,3 +11,14 @@ public
 .git
 .gitignore
 .vercel
+
+# Native apps, shared core and dev tooling are not part of the static site
+core
+desktop
+android
+docs
+test
+tools
+Cargo.toml
+Cargo.lock
+target

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const http = require('http');
@@ -50,12 +51,22 @@ const io = new Server(server, {
   allowRequest(req, callback) {
     const origin = req.headers.origin;
     if (!origin || !isOriginAllowed(origin)) {
-      // Enforce same-origin match when ALLOWED_ORIGINS doesn't explicitly list it
-      const host = req.headers.host;
-      if (origin && host) {
+      // Enforce same-origin match when ALLOWED_ORIGINS doesn't explicitly list it.
+      // Proxies may forward the public host via x-forwarded-host instead of Host.
+      const hosts = new Set();
+      if (req.headers.host) hosts.add(String(req.headers.host).trim());
+      const forwardedHost = req.headers['x-forwarded-host'];
+      if (forwardedHost) {
+        String(forwardedHost).split(',').forEach((value) => {
+          const trimmed = value.trim();
+          if (trimmed) hosts.add(trimmed);
+        });
+      }
+
+      if (origin && hosts.size) {
         try {
           const originUrl = new URL(origin);
-          if (originUrl.host === host && (originUrl.protocol === 'https:' || originUrl.protocol === 'http:')) {
+          if (hosts.has(originUrl.host) && (originUrl.protocol === 'https:' || originUrl.protocol === 'http:')) {
             callback(null, true);
             return;
           }
@@ -175,8 +186,49 @@ function removeParticipantFromRoom(socket) {
 }
 
 // Static assets — expose only index.html and images/, never server source or dotfiles
+const INDEX_PATH = path.join(__dirname, 'index.html');
+
+// Read per request (a few dozen KB) so edits or redeploys never need a server restart.
+function getIndexTemplate() {
+  return fs.readFileSync(INDEX_PATH, 'utf8');
+}
+
+function getRequestOrigin(req) {
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const forwardedHost = req.headers['x-forwarded-host'];
+  const proto = (forwardedProto ? String(forwardedProto).split(',')[0] : req.protocol || 'http').trim();
+  const host = (forwardedHost ? String(forwardedHost).split(',')[0] : req.get('host') || '').trim();
+  if (!host) return '';
+  const origin = `${proto}://${host}`;
+  try {
+    return new URL(origin).origin;
+  } catch {
+    return '';
+  }
+}
+
+function escapeHtmlAttribute(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Serve the app shell with socket-server-url pointed at this server, so a
+// self-hosted deployment (or a local/preview run) never talks to a stale backend.
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  try {
+    let html = getIndexTemplate();
+    const origin = getRequestOrigin(req);
+    if (origin) {
+      html = html.replace(
+        /<meta\s+name="socket-server-url"\s+content="[^"]*"\s*>/,
+        `<meta name="socket-server-url" content="${escapeHtmlAttribute(origin)}">`
+      );
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('html').send(html);
+  } catch (err) {
+    console.error('Failed to serve index.html:', err.message);
+    res.status(500).type('text').send('Unable to load the Husstify app shell.');
+  }
 });
 
 app.use('/images', express.static(path.join(__dirname, 'images'), {
@@ -184,6 +236,18 @@ app.use('/images', express.static(path.join(__dirname, 'images'), {
   index: false,
   fallthrough: false
 }));
+
+// Lets the page notice an edited index.html and reload itself while self-hosting.
+// Static deployments simply 404 this and the client stops polling.
+app.get('/api/app-version', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const stat = fs.statSync(INDEX_PATH);
+    res.json({ version: String(Math.round(stat.mtimeMs)) });
+  } catch {
+    res.status(500).json({ version: '0' });
+  }
+});
 
 // Routes — return aggregate stats only (do not expose private room codes or socket IDs)
 app.get('/api/rooms', (req, res) => {
@@ -535,6 +599,103 @@ io.on('connection', (socket) => {
         sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : null
       }
     });
+  });
+
+  // A listener asks the room admin to (re)send a WebRTC offer.
+  // Recovers from lost offers, failed ICE on flaky networks and silent connections.
+  socket.on('request-stream', () => {
+    if (isRateLimited(socket.id, 'request-stream', 10, 10000)) return;
+    if (!socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room || !room.isStreaming) return;
+    if (room.adminId === socket.id) return;
+    if (!room.participants.some((p) => p.id === socket.id)) return;
+
+    io.to(room.adminId).emit('stream-request', { fromId: socket.id });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Native app control plane
+  // Shared by the Android and desktop clients: clock synchronisation, playout
+  // reports and transport selection. The server is a dumb, validated relay —
+  // all timing values are produced by the clients, never by the server.
+  // ---------------------------------------------------------------------------
+
+  const isFiniteNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+
+  // Listener -> room host: start an NTP-style probe
+  socket.on('clock-sync', (payload) => {
+    if (isRateLimited(socket.id, 'clock-sync', 40, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room || room.adminId === socket.id) return;
+    if (!room.participants.some((p) => p.id === socket.id)) return;
+    if (!isFiniteNumber(payload.nonce) || !isFiniteNumber(payload.t1)) return;
+
+    io.to(room.adminId).emit('clock-sync', {
+      fromId: socket.id,
+      nonce: payload.nonce,
+      t1: payload.t1
+    });
+  });
+
+  // Room host -> listener: probe reply (t2 = received, t3 = sent on the host clock)
+  socket.on('clock-sync-reply', (payload) => {
+    if (isRateLimited(socket.id, 'clock-sync-reply', 60, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room || room.adminId !== socket.id) return;
+
+    const targetId = typeof payload.targetId === 'string' ? payload.targetId : '';
+    if (!targetId || !room.participants.some((p) => p.id === targetId)) return;
+    if (!isFiniteNumber(payload.nonce) || !isFiniteNumber(payload.t1)) return;
+    if (!isFiniteNumber(payload.t2) || !isFiniteNumber(payload.t3)) return;
+
+    io.to(targetId).emit('clock-sync-reply', {
+      fromId: socket.id,
+      nonce: payload.nonce,
+      t1: payload.t1,
+      t2: payload.t2,
+      t3: payload.t3
+    });
+  });
+
+  // Listener -> room host: measured playout health (drives the latency badges)
+  socket.on('sync-report', (payload) => {
+    if (isRateLimited(socket.id, 'sync-report', 20, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room || room.adminId === socket.id) return;
+    if (!room.participants.some((p) => p.id === socket.id)) return;
+    if (!isFiniteNumber(payload.measuredMs) || !isFiniteNumber(payload.bufferMs)) return;
+    if (payload.measuredMs < 0 || payload.measuredMs > 60000) return;
+    if (payload.bufferMs < 0 || payload.bufferMs > 5000) return;
+
+    io.to(room.adminId).emit('sync-report', {
+      fromId: socket.id,
+      measuredMs: payload.measuredMs,
+      bufferMs: payload.bufferMs,
+      driftPpm: isFiniteNumber(payload.driftPpm) ? payload.driftPpm : null
+    });
+  });
+
+  // Room host -> room: which transport the session settled on
+  socket.on('transport-select', (payload) => {
+    if (isRateLimited(socket.id, 'transport-select', 10, 10000)) return;
+    if (!payload || typeof payload !== 'object' || !socket.roomCode) return;
+
+    const room = rooms.get(socket.roomCode);
+    if (!room || room.adminId !== socket.id) return;
+
+    const mode = payload.mode;
+    if (!['lan', 'p2p', 'relay', 'sfu'].includes(mode)) return;
+
+    room.transport = mode;
+    io.to(socket.roomCode).emit('transport-select', { mode });
   });
 });
 
