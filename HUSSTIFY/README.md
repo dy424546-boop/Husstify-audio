@@ -11,6 +11,8 @@ Real-time device audio sharing with 8-character room codes, live room chat, and 
 - **Optional microphone overlay** so the admin can talk over the music, plus a local monitor toggle
 - **Self-healing listeners**: dropped WebRTC sessions are re-negotiated automatically (`request-stream` relay)
 - **Live latency & transport readout**: NTP-style clock probes between listener and host, jitter-buffer latency measured from `getStats()`, per-device badges, and LAN / P2P / relay detection from the selected ICE candidate pair
+- **Playlist categories with real content**: six moods, each listing four actual tracks (linked per song) plus popular-playlist links — all search based, so no link ever rots
+- **Live reload while self-hosting**: the landing page polls `/api/app-version` and refreshes when `index.html` changes (never mid-session)
 - **Automatic cleanup** on leave or disconnect (empty rooms removed, admin auto-reassigned)
 - **Built-in security hardening**: origin-restricted Socket.IO/CORS, HTTP security headers, per-socket rate limits, input validation, and redacted `/api/rooms` aggregate metrics
 
