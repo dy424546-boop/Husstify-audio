@@ -543,6 +543,10 @@
 
                   <p id="capture-support-note" class="text-[11px] leading-relaxed text-[var(--muted)]"></p>
 
+                  <button id="test-tone-btn" type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors">
+                    <span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"></span> Test sound
+                  </button>
+
                   <details class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3">
                     <summary class="cursor-pointer text-xs font-semibold text-[var(--fg)]">Why can't I share my device's audio?</summary>
                     <div class="mt-2 space-y-2 text-[11px] leading-relaxed text-[var(--muted)]">
@@ -1434,6 +1438,7 @@
     const mixMicToggle = document.getElementById('mix-mic-toggle');
     const captureSupportNote = document.getElementById('capture-support-note');
     const captureOptions = document.getElementById('capture-options');
+    const testToneBtn = document.getElementById('test-tone-btn');
     const adminAudioControls = document.getElementById('admin-audio-controls');
     const listenerAudioControls = document.getElementById('listener-audio-controls');
     const enableAudioBtn = document.getElementById('enable-audio-btn');
@@ -1939,22 +1944,62 @@
         throw new Error('This browser has no Web Audio support, so captured audio cannot be mixed.');
       }
       if (!captureAudioContext) {
-        captureAudioContext = new AudioCtx({ sampleRate: 48000 });
+        // Some Windows/Linux devices reject a forced sample rate outright, which
+        // used to take the whole capture path down. Fall back to the device default.
+        try {
+          captureAudioContext = new AudioCtx({ sampleRate: 48000 });
+        } catch {
+          captureAudioContext = new AudioCtx();
+        }
         captureDestination = captureAudioContext.createMediaStreamDestination();
         captureMonitorGain = captureAudioContext.createGain();
         captureMonitorGain.gain.value = monitorToggle && monitorToggle.checked === false ? 0 : 1;
         captureMonitorGain.connect(captureAudioContext.destination);
+
+        // If the browser suspends the graph later (tab backgrounded on iOS, device
+        // change), say so instead of quietly streaming silence.
+        captureAudioContext.addEventListener('statechange', () => {
+          if (captureAudioContext && captureAudioContext.state !== 'running' && isBroadcasting) {
+            setStreamStatus('Audio output paused by the browser — click Share Audio to resume.', 'warn');
+          }
+        });
       }
       return captureAudioContext;
     }
 
     async function resumeCaptureGraph() {
       const ctx = ensureCaptureGraph();
-      if (ctx.state === 'suspended') {
+      if (ctx.state !== 'running') {
         // Chrome and Safari keep contexts suspended until a user gesture resumes them.
-        try { await ctx.resume(); } catch { /* handled by the caller via stream silence */ }
+        try {
+          await ctx.resume();
+        } catch {
+          // Verified below: a swallowed failure here used to mean silent streaming.
+        }
+      }
+      if (ctx.state !== 'running') {
+        const blocked = new Error('The browser is blocking audio output. Allow sound for this site, then click "Share Audio" again.');
+        blocked.name = 'AudioBlockedError';
+        throw blocked;
       }
       return ctx;
+    }
+
+    /**
+     * How should a locally uploaded file be captured?
+     *
+     * 'captureStream'     — the element keeps its own speaker output and is tapped.
+     * 'mediaElementSource' — the element is bound to the graph (its only output).
+     * 'none'               — nothing to play.
+     *
+     * Preferring captureStream matters: binding a media element to the Web Audio
+     * graph permanently removes it from the speaker path, so any graph problem
+     * turns into total silence, including the element's own play button.
+     */
+    function pickFileCaptureStrategy(element) {
+      if (!element) return 'none';
+      const captureStreamFn = element.captureStream || element.mozCaptureStream;
+      return typeof captureStreamFn === 'function' ? 'captureStream' : 'mediaElementSource';
     }
 
     function attachInput(stream, options = {}) {
@@ -2113,15 +2158,43 @@
         localAudioPlayer.src = localFileObjectUrl;
         localAudioPlayer.classList.remove('hidden');
 
-        if (!fileAudioSourceNode) {
+        // Once an element is bound to a MediaElementAudioSourceNode its audio leaves
+        // the element for good — the speakers get nothing unless the graph is live.
+        // So a bound element means the graph is the only output left.
+        if (fileAudioSourceNode) {
+          setMonitorLevel(true);
+          if (mixMicToggle && mixMicToggle.checked) await ensureMicOverlay();
+          return captureDestination.stream;
+        }
+
+        localAudioPlayer.volume = 1;
+        await localAudioPlayer.play();
+
+        // Preferred path: the element keeps playing straight to the speakers and we
+        // tap it with captureStream(). Local playback then cannot be broken by the
+        // audio graph, and the file streams even if monitoring is switched off.
+        let mediaCaptured = false;
+        if (pickFileCaptureStrategy(localAudioPlayer) === 'captureStream') {
+          const captureStreamFn = localAudioPlayer.captureStream || localAudioPlayer.mozCaptureStream;
+          try {
+            const captured = captureStreamFn.call(localAudioPlayer);
+            if (captured && captured.getAudioTracks().length > 0) {
+              rawCaptureStream = captured;
+              attachInput(captured, { monitor: false }); // already audible through the element
+              mediaCaptured = true;
+            }
+          } catch {
+            // fall through to the Web Audio binding below
+          }
+        }
+
+        // Fallback for browsers without captureStream(): bind the element to the graph.
+        if (!mediaCaptured) {
           fileAudioSourceNode = captureAudioContext.createMediaElementSource(localAudioPlayer);
           fileAudioSourceNode.connect(captureDestination);
           fileAudioSourceNode.connect(captureMonitorGain);
+          setMonitorLevel(true);
         }
-
-        // Keep the element's playback alive even when monitoring is muted.
-        localAudioPlayer.volume = 1;
-        await localAudioPlayer.play();
 
         if (mixMicToggle && mixMicToggle.checked) await ensureMicOverlay();
         return captureDestination.stream;
@@ -2335,6 +2408,40 @@
       });
     }
 
+    // Plays a short tone through the same AudioContext the capture path uses, so
+    // "can this browser make a sound at all?" is answerable in one click.
+    async function playTestTone() {
+      try {
+        const ctx = await resumeCaptureGraph();
+        const oscillator = ctx.createOscillator();
+        const toneGain = ctx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = 440;
+        toneGain.gain.value = 0.12;
+        oscillator.connect(toneGain);
+        toneGain.connect(ctx.destination);
+        oscillator.start();
+        setStreamStatus('Test tone playing — if it is silent, the browser is blocking audio output on this device.', 'warn');
+
+        setTimeout(() => {
+          try {
+            oscillator.stop();
+            oscillator.disconnect();
+            toneGain.disconnect();
+          } catch { /* already stopped */ }
+          setStreamStatus('Test tone finished. Heard it? Then audio output works — try Share Audio.', 'live');
+        }, 1200);
+      } catch (err) {
+        setStreamStatus(err && err.message ? err.message : 'Could not play the test tone.', 'error');
+      }
+    }
+
+    if (testToneBtn) {
+      testToneBtn.addEventListener('click', () => {
+        playTestTone();
+      });
+    }
+
     if (monitorToggle) {
       monitorToggle.addEventListener('change', () => {
         setMonitorLevel(monitorToggle.checked);
@@ -2385,6 +2492,41 @@
     }
 
     versionTimer = setInterval(pollAppVersion, 2500);
+
+    // ------------------------------------------------------------------
+    // Embedded-frame guard
+    //
+    // Previews, dashboards and other embeds usually withhold the autoplay and
+    // display-capture permissions. Inside such a frame the AudioContext stays
+    // suspended and getDisplayMedia is refused, which looks exactly like "the
+    // app is broken". Warn instead of letting people debug a browser policy.
+    // ------------------------------------------------------------------
+    (function warnIfFramed() {
+      let framed = false;
+      try {
+        framed = window.self !== window.top;
+      } catch {
+        framed = true; // cross-origin frame: access to top threw
+      }
+      if (!framed || !document.body) return;
+
+      const banner = document.createElement('div');
+      banner.className = 'fixed inset-x-0 top-0 z-50 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs text-[var(--muted)]';
+
+      const message = document.createElement('span');
+      message.textContent = 'Running inside an embedded frame: the browser may block audio output and tab capture. Open Husstify in its own tab to share or listen.';
+
+      const link = document.createElement('a');
+      link.href = window.location.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'btn btn-primary px-3 py-1.5 text-xs whitespace-nowrap';
+      link.textContent = 'Open in a tab';
+
+      banner.append(message, link);
+      document.body.appendChild(banner);
+      document.body.classList.add('pt-16');
+    })();
 
     if (enableAudioBtn && remoteAudio) {
       enableAudioBtn.addEventListener('click', async () => {

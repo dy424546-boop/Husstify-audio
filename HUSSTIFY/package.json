@@ -10,7 +10,8 @@
     "sync-lab": "node tools/sync-lab/sim.mjs",
     "test:control-plane": "node test/control-plane.test.js",
     "test:clock": "node test/clock-sync.test.js",
-    "test:sync": "node test/sync-e2e.test.js"
+    "test:sync": "node test/sync-e2e.test.js",
+    "test:audio": "node test/audio-path.test.js"
   },
   "keywords": [
     "audio-sharing",
